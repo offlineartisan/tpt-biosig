@@ -1,0 +1,262 @@
+Design Document: tpt-biosig
+Status: Draft / Proposal v2.0
+Date: August 02, 2026
+Ecosystem: tpt-solutions (Companion to tpt-anima, tpt-eidos)
+1. Abstract & Vision
+tpt-biosig (Biometric Signal) is an open-source, privacy-first Rust workspace designed to capture, process, and reconstruct multi-modal human biometric and physiological data from edge devices to self-hosted backends.
+The vision extends far beyond traditional fitness tracking. tpt-biosig aims to democratize non-invasive physiological imaging by providing a highly optimized, no_std firmware suite for the ESP32/RISC-V ecosystem. This enables anyone to build a custom DIY Medical Tricorder capable of:
+Vascular Imaging: Visualizing blood vessel networks via Near-Infrared (NIR) spectroscopy
+Tissue Composition Mapping: Differentiating fat, muscle, and water via multi-frequency Bioelectrical Impedance Analysis (BIA) and reconstructing 2D/3D tissue cross-sections via Electrical Impedance Tomography (EIT)
+Acoustic Imaging: Performing real-time ultrasound beamforming and B-mode image reconstruction
+Comprehensive Biometrics: Heart rate, SpO2, ECG, EMG, motion tracking, and edge-based optical eye tracking
+All while maintaining absolute data sovereignty and operating within strict memory and power constraints.
+2. Core Principles
+Data Sovereignty: Zero telemetry. Data never leaves the local network unless explicitly encrypted and routed by the user.
+Strict no_std & no_alloc: All firmware crates operate without a heap to guarantee deterministic real-time performance and ultra-low power consumption.
+From-Scratch Math Engine: Custom linear algebra, DSP, and reconstruction algorithms optimized for embedded targets, avoiding bloated std-dependent crates.
+Physics-Domain Separation: Crates are organized by the underlying physics (optical, electromagnetic, acoustic) to enable modular hardware integration.
+Hardware Agnosticism: Core logic and DSP algorithms are decoupled from hardware via embedded-hal traits and custom Analog Front End (AFE) abstractions.
+Interoperability: Data models map cleanly to FHIR R5 Observation and ImagingStudy resources.
+3. System Architecture
+The system is divided into three logical tiers. tpt-biosig powers Tier 1 and defines the contracts for Tiers 2 and 3.
+Tier 1: The Edge (Firmware)
+A heterogeneous multi-MCU architecture to balance compute, power, and physics domains:
+Compute Node (ESP32-S3): Handles high-throughput tasks.
+Runs tpt-biosig-vision (NIR camera processing, eye tracking)
+Runs tpt-biosig-acoustic (ultrasound beamforming)
+Runs heavy tpt-biosig-impedance (EIT reconstruction)
+Co-Pilot Node (ESP32-C6 / RISC-V): Handles ultra-low-power background tasks.
+Runs tpt-biosig-hal for continuous IMU/PPG polling
+Manages BLE/Wi-Fi transport
+Wakes the S3 only when high-compute tasks are needed
+Tier 2: The Local Gateway
+A Raspberry Pi or home server running an ingestion daemon. It receives postcard-serialized payloads from the edge device, decrypts them, and writes them to a local time-series database and image storage system.
+Tier 3: The Analytics & Visualization Suite
+A self-hosted web dashboard that queries the database, performs advanced analytics, and renders 2D/3D visualizations of tissue composition, vascular networks, and ultrasound imagery.
+4. Rust Workspace Structure
+The project is organized as a Cargo workspace, structured by Physics Domain and Mathematical Function.
+
+tpt-biosig/
+├── Cargo.toml                    # Workspace root
+├── crates/
+│   ├── tpt-biosig-core/          # Data models, traits, FHIR mappings, spatial coordinates
+│   ├── tpt-biosig-math/          # Custom no_alloc linear algebra, DSP, FFT engine
+│   ├── tpt-biosig-hal/           # Hardware Abstraction Layer (Sensor & AFE drivers)
+│   ├── tpt-biosig-optical/       # NIR imaging, PPG, vein segmentation, StO2
+│   ├── tpt-biosig-impedance/     # BIA, EIT reconstruction, tissue composition
+│   ├── tpt-biosig-bioelectric/   # ECG, EMG processing
+│   ├── tpt-biosig-acoustic/      # Ultrasound beamforming, PCG, envelope detection
+│   ├── tpt-biosig-vision/        # Edge computer vision (eye tracking, optical flow)
+│   ├── tpt-biosig-fusion/        # Multi-modal sensor fusion, spatial alignment
+│   └── tpt-biosig-link/          # Transport layer (BLE, Wi-Fi, MQTT, postcard serialization)
+└── examples/                     # Host-side simulations and ESP32 binaries
+
+5. Crate Breakdown
+5.1. tpt-biosig-core
+Dependencies: serde, postcard, heapless
+Responsibilities: Defines the universal language of the ecosystem.
+Key Types:
+PpgRawSample, ImuVector, PupilMetrics
+ImpedanceMeasurement, UltrasoundFrame, NirImage
+SpatialCoordinate, TissueVolume, BiometricPacket
+Key Traits: PpgSensor, ImuSensor, ImpedanceAfe, UltrasoundAfe, CameraSensor
+5.2. tpt-biosig-math (Built from Scratch)
+Dependencies: heapless, micromath (only for fallback)
+Responsibilities: Custom no_std, no_alloc mathematical engine.
+Key Components:
+Fixed-Size Linear Algebra: Matrix<T, N, M>, Vector<T, N> with compile-time size checking
+Complex Arithmetic: Complex32 for ultrasound IQ data and impedance analysis
+FFT/IFFT: Radix-2 and Radix-4 Fast Fourier Transforms using fixed-size arrays
+Custom f32 Math: Optimized sin, cos, exp, ln, sqrt, atan2 approximations
+Matrix Decomposition: LU, QR, SVD for EIT reconstruction and beamforming
+Iterative Solvers: Newton-Raphson, conjugate gradient for inverse problems
+5.3. tpt-biosig-hal
+Dependencies: embedded-hal, embedded-hal-async, tpt-biosig-core
+Responsibilities: Concrete drivers for sensors and Analog Front Ends.
+Supported Hardware:
+Basic Sensors: MAX30102 (PPG), AD8232 (ECG), MPU6050/ICM20948 (IMU), OV2640/OV5640 (Camera)
+Impedance AFEs: AD5940, AD5933 (multi-frequency impedance measurement)
+Ultrasound AFEs: MAX86150, custom piezo driver arrays
+NIR Illumination: High-power 850nm/940nm LED drivers
+5.4. tpt-biosig-optical
+Dependencies: tpt-biosig-core, tpt-biosig-math, tpt-biosig-dsp
+Responsibilities: Optical signal processing and imaging.
+Key Algorithms:
+PPG Processing: Bandpass filtering, peak detection, BPM/SpO2 calculation
+NIR Vein Segmentation: Adaptive thresholding, morphological operations, skeleton extraction
+Tissue Oxygenation (StO2): Multi-wavelength NIR spectroscopy for localized oxygen saturation
+5.5. tpt-biosig-impedance
+Dependencies: tpt-biosig-core, tpt-biosig-math
+Responsibilities: Electrical impedance analysis and tomographic reconstruction.
+Key Algorithms:
+BIA Engine: Multi-frequency tetrapolar analysis for fat/lean mass/hydration
+EIT Reconstruction: Back-projection, Newton-Raphson, and NOSER algorithms for 2D/3D conductivity mapping
+Electrode Calibration: Contact impedance detection and compensation
+5.6. tpt-biosig-bioelectric
+Dependencies: tpt-biosig-core, tpt-biosig-math
+Responsibilities: Bioelectric signal processing.
+Key Algorithms:
+ECG: R-peak detection, HRV analysis, arrhythmia classification
+EMG: Muscle activation detection, force estimation
+5.7. tpt-biosig-acoustic
+Dependencies: tpt-biosig-core, tpt-biosig-math
+Responsibilities: Acoustic signal processing and ultrasound imaging.
+Key Algorithms:
+Phonocardiogram (PCG): Heart/lung sound analysis
+Ultrasound Beamforming: Delay-and-sum (DAS), minimum variance beamforming
+Envelope Detection: Hilbert transform, log compression for B-mode imaging
+Doppler Processing: Color flow and spectral Doppler
+5.8. tpt-biosig-vision
+Dependencies: tpt-biosig-core, tpt-biosig-math, esp-dl (optional)
+Responsibilities: Edge computer vision.
+Key Algorithms:
+Eye Tracking: IR-glare isolation, pupil centroid extraction, gaze estimation
+Optical Flow: Motion tracking for stabilization
+5.9. tpt-biosig-fusion
+Dependencies: tpt-biosig-core, tpt-biosig-math
+Responsibilities: Multi-modal sensor fusion and spatial alignment.
+Key Algorithms:
+Coordinate Transformation: Align optical, acoustic, and impedance data into unified spatial frames
+Temporal Alignment: Cross-modal timestamp synchronization
+Volumetric Reconstruction: Combining 2D slices into 3D tissue models
+5.10. tpt-biosig-link
+Dependencies: postcard, heapless, bt-hci
+Responsibilities: Transport and serialization.
+Key Features:
+BLE GATT characteristic definitions
+Wi-Fi MQTT topic structures
+postcard serialization for all BiometricPacket types
+Compression for image/volume data
+6. Data Pipeline Examples
+6.1. PPG to Heart Rate & SpO2
+Hardware Read: tpt-biosig-hal::Max30102 reads raw Red/IR values via I2C
+Structuring: HAL wraps values in tpt-biosig-core::PpgRawSample
+Filtering: tpt-biosig-optical::PpgProcessor applies bandpass filter
+Peak Detection: Identifies systolic peaks → calculates BPM
+SpO2 Calculation: Computes AC/DC ratio of Red vs IR → estimates SpO2
+Transmission: tpt-biosig-link serializes and sends via BLE
+6.2. NIR Vein Imaging
+Illumination: tpt-biosig-hal activates 850nm IR LEDs
+Capture: tpt-biosig-hal::Ov5640 captures NIR frame (IR-cut filter removed)
+Preprocessing: tpt-biosig-optical converts to grayscale, applies contrast enhancement
+Segmentation: Adaptive thresholding isolates dark vein structures
+Skeletonization: Morphological thinning extracts vessel topology
+Transmission: Compressed vein map sent to gateway
+6.3. Electrical Impedance Tomography (EIT)
+Current Injection: tpt-biosig-hal::Ad5940 injects AC current through electrode pair
+Voltage Measurement: Measures voltage drops across all other electrode pairs
+Rotation: Repeats for all adjacent electrode pairs (16 electrodes = 208 measurements)
+Reconstruction: tpt-biosig-impedance::EitReconstructor uses Newton-Raphson solver
+Output: 2D conductivity map showing fat/muscle/water distribution
+Visualization: Transmitted to gateway for rendering
+6.4. Ultrasound B-Mode Imaging
+Pulse Transmission: tpt-biosig-hal fires piezo array with high-voltage pulse
+Echo Reception: AFE amplifies returning echoes, digitizes to I/Q data
+Beamforming: tpt-biosig-acoustic::Beamformer applies delay-and-sum across array elements
+Envelope Detection: Hilbert transform extracts amplitude envelope
+Log Compression: Maps dynamic range to display values
+Scan Conversion: Polar to Cartesian coordinate transformation
+Output: B-mode ultrasound frame transmitted to gateway
+7. Power Management Strategy
+Continuous multi-modal sensing will drain batteries rapidly. tpt-biosig enforces a Duty-Cycling Architecture:
+Deep Sleep: ESP32-C6 stays in ultra-low-power sleep
+Micro-bursts: RTC timer wakes C6 every 5 seconds for basic PPG/IMU readings
+On-Demand Activation:
+NIR camera activates only when user taps device or triggers via app
+Ultrasound activates only for explicit imaging sessions
+EIT activates for periodic composition checks (e.g., once per hour)
+Compute Offloading: Heavy reconstruction (EIT, ultrasound) runs on ESP32-S3, which remains powered off until needed
+8. Security & Privacy Model
+Transport Security: BLE pairing uses secure Just-Works or Passkey authentication
+Payload Obfuscation: Data serialized via postcard (non-human-readable, compact)
+Gateway Encryption: E2EE for off-site backups; decryption key derived from user passphrase via Argon2
+No Telemetry: Firmware contains zero phone-home capabilities
+Local-First: All processing and storage happens on user-owned hardware
+9. Hardware Requirements
+9.1. Microcontrollers
+Compute Node: ESP32-S3 (240MHz dual-core, 512KB SRAM, 8MB PSRAM)
+Co-Pilot Node: ESP32-C6 (RISC-V, ultra-low-power)
+9.2. Sensors & Analog Front Ends
+PPG: MAX30102 or MAX30105
+ECG: AD8232
+IMU: MPU6050 or ICM-20948
+NIR Camera: OV5640 with IR-cut filter removed
+NIR Illumination: High-power 850nm LEDs (e.g., OSRAM SFH4550)
+Impedance AFE: AD5940 or AD5933 (multi-frequency impedance converter)
+Ultrasound AFE: MAX86150 or custom piezo driver array with high-voltage pulsing and low-noise amplification
+Electrode Array: 16-channel Ag/AgCl electrodes for EIT
+9.3. Power Management
+Battery: 1000-2000mAh LiPo
+Charging: USB-C with TP4056 or MCP73831
+Voltage Regulation: Ultra-low-dropout regulators (e.g., MCP1825) for separate power domains
+10. Development Roadmap
+Phase 1: Foundation & Math Engine (Weeks 1-4)
+Initialize Cargo workspace
+Build tpt-biosig-math (custom linear algebra, FFT, f32 approximations)
+Define tpt-biosig-core data models and traits
+Milestone: Host-side tests pass for matrix operations and FFT
+Phase 2: Basic Biometrics (Weeks 5-8)
+Implement tpt-biosig-hal for MAX30102, AD8232, MPU6050
+Build tpt-biosig-optical PPG processing pipeline
+Port to ESP32-C6 using esp-hal
+Milestone: Live heart rate and SpO2 on ESP32-C6 dev board
+Phase 3: Transport & Gateway (Weeks 9-11)
+Implement tpt-biosig-link for BLE GATT
+Write Raspberry Pi gateway daemon (Rust)
+Set up InfluxDB/PostgreSQL for time-series data
+Milestone: Wearable sends data to local server, visible in database
+Phase 4: Optical Imaging (Weeks 12-15)
+Integrate NIR camera and 850nm LEDs
+Build tpt-biosig-optical vein segmentation
+Port to ESP32-S3
+Milestone: Real-time vein visualization on local dashboard
+Phase 5: Impedance & EIT (Weeks 16-20)
+Integrate AD5940 impedance AFE
+Build tpt-biosig-impedance BIA engine
+Implement EIT reconstruction algorithms
+Milestone: 2D tissue composition maps from electrode array
+Phase 6: Acoustic Imaging (Weeks 21-26)
+Design/integrate ultrasound AFE and piezo array
+Build tpt-biosig-acoustic beamforming and B-mode processing
+Milestone: Real-time ultrasound imaging on ESP32-S3
+Phase 7: Sensor Fusion & Visualization (Weeks 27-30)
+Build tpt-biosig-fusion for multi-modal alignment
+Create 3D visualization dashboard
+Integrate all modalities
+Milestone: Fully functional DIY Medical Tricorder prototype
+11. Initial Cargo.toml Workspace Setup
+
+[workspace]
+resolver = "2"
+members = [
+    "crates/tpt-biosig-core",
+    "crates/tpt-biosig-math",
+    "crates/tpt-biosig-hal",
+    "crates/tpt-biosig-optical",
+    "crates/tpt-biosig-impedance",
+    "crates/tpt-biosig-bioelectric",
+    "crates/tpt-biosig-acoustic",
+    "crates/tpt-biosig-vision",
+    "crates/tpt-biosig-fusion",
+    "crates/tpt-biosig-link",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Your Name <your@email.com>"]
+
+[workspace.dependencies]
+# Core embedded dependencies
+embedded-hal = "1.0.0"
+embedded-hal-async = "1.0.0"
+heapless = "0.8"
+postcard = { version = "1.0", default-features = false }
+micromath = "2.1"
+serde = { version = "1.0", default-features = false, features = ["derive"] }
+
+# ESP32 dependencies (for examples)
+esp-hal = "0.19"
+esp-println = "0.10"
+
