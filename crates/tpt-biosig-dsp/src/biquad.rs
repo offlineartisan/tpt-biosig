@@ -155,12 +155,16 @@ mod tests {
     fn lowpass_passes_low_freq() {
         let mut lp = LowpassFilter::new(100.0, 10.0, 0.707);
         let sig = sine_at(1.0, 100.0, 400);
-        let mut last = 0.0;
-        for &x in &sig {
-            last = lp.process(x);
+        let mut amp = 0.0f32;
+        // Measure the settled peak amplitude (skip the initial transient).
+        for (i, &x) in sig.iter().enumerate() {
+            let y = lp.process(x);
+            if i >= 200 {
+                amp = amp.max(y.abs());
+            }
         }
-        // After settling, a 1 Hz sine output amplitude should be near 1.
-        assert!(last.abs() > 0.5, "low freq should pass, got {}", last);
+        // A 1 Hz sine in the 10 Hz passband should emerge with amplitude near 1.
+        assert!(amp > 0.5, "low freq should pass, got amp {}", amp);
     }
 
     #[test]

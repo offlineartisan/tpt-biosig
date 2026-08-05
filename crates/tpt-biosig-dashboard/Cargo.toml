@@ -5,15 +5,60 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Analytics & visualization dashboard (Axum/Leptos scaffold)"
+description = "Analytics & visualization dashboard (Axum REST/WebSocket backend + WASM frontend)"
+
+[lib]
+name = "tpt_biosig_dashboard"
+path = "src/lib.rs"
 
 [[bin]]
 name = "tpt-biosig-dashboard"
 path = "src/main.rs"
 
 [dependencies]
-serde = { workspace = true, features = ["derive"] }
+# Workspace-provided
+serde = { workspace = true, features = ["derive", "std"] }
 postcard = { workspace = true, features = ["use-std"] }
+heapless = { workspace = true }
+clap = { workspace = true, features = ["env"] }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+# Internal crates
 tpt-biosig-core = { workspace = true }
 tpt-biosig-math = { workspace = true }
 tpt-biosig-link = { workspace = true }
+# Not declared in [workspace.dependencies]; referenced by path so the workspace
+# root manifest does not need to change. Optional so the default dashboard
+# build (and `cargo test -p tpt-biosig-dashboard`) does not depend on the
+# gateway daemon's optional `rusqlite` tree; the DB feature flags below pull it
+# in and reuse its `StorageBackend` implementations.
+tpt-biosig-gateway = { path = "../tpt-biosig-gateway", version = "0.1.0", optional = true }
+
+# New external dependencies (explicit versions)
+axum = { version = "0.8", features = ["ws"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["fs", "trace", "cors"] }
+serde_json = "1.0"
+argon2 = "0.5"
+hmac = "0.12"
+sha2 = "0.10"
+base64 = "0.22"
+rand = "0.8"
+futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+tokio-tungstenite = "0.30"
+futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
+
+[features]
+default = []
+# Reuse the gateway's storage backends through `gateway_backend::GatewayBackend`.
+gateway = ["dep:tpt-biosig-gateway"]
+# Mirrors the gateway's storage feature flags.
+sqlite = ["gateway", "tpt-biosig-gateway/sqlite"]
+influxdb = ["gateway", "tpt-biosig-gateway/influxdb"]

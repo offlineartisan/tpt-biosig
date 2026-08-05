@@ -50,13 +50,12 @@ mod tests {
         let mut real = vec![0.0f32; n];
         let mut imag = vec![0.0f32; n];
         for i in 0..n {
-            input[i] = math::scalar::sin(i as f32 * 0.5);
+            input[i] = math::scalar::sin(math::scalar::TWO_PI * i as f32 / n as f32);
         }
         hilbert(&input, &mut spec, &mut real, &mut imag);
-        // At i=0: sin(0)=0, hilbert(-cos(0))=-1.0
-        // Compare imag[i] vs -cos(i*0.5).
+        // For an exact-bin sinusoid, the Hilbert transform is -cos (90 deg shift).
         for i in 0..n {
-            let expected = -math::scalar::cos(i as f32 * 0.5);
+            let expected = -math::scalar::cos(math::scalar::TWO_PI * i as f32 / n as f32);
             assert!((imag[i] - expected).abs() < 1e-2, "i={} got {} expected {}", i, imag[i], expected);
         }
     }

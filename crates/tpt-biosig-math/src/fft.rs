@@ -37,6 +37,28 @@ fn bit_reverse(buf: &mut [Complex32]) {
     }
 }
 
+/// Reverse the low `digits` base-4 digits of `x` (used for radix-4 ordering).
+fn reverse_base4(mut x: usize, digits: u32) -> usize {
+    let mut r = 0;
+    for _ in 0..digits {
+        r = r * 4 + (x & 3);
+        x >>= 2;
+    }
+    r
+}
+
+/// In-place base-4 digit-reversal permutation of a complex buffer.
+fn digit_reverse_base4(buf: &mut [Complex32]) {
+    let n = buf.len();
+    let digits = log2(n) / 2;
+    for i in 0..n {
+        let j = reverse_base4(i, digits);
+        if i < j {
+            buf.swap(i, j);
+        }
+    }
+}
+
 /// In-place iterative radix-2 FFT (size must be a power of two).
 pub fn fft_radix2(buf: &mut [Complex32]) {
     let n = buf.len();
@@ -68,7 +90,7 @@ pub fn fft_radix2(buf: &mut [Complex32]) {
 pub fn fft_radix4(buf: &mut [Complex32]) {
     let n = buf.len();
     assert!(is_power_of_4(n) && n >= 4, "radix-4 size must be power of four");
-    bit_reverse(buf);
+    digit_reverse_base4(buf);
     let mut len = 4;
     while len <= n {
         let m = len / 4;
@@ -145,9 +167,10 @@ pub fn real_fft(input: &[f32], out: &mut [Complex32], scratch: &mut [Complex32])
     let ii = Complex32::new(0.0, 1.0);
     for m in 0..h {
         let zm = scratch[m];
-        let j = if m == 0 { 0 } else { h - m };
-        let zc = scratch[j].conjugate();
-        let w = Complex32::from_polar(1.0, -TWO_PI * (m as f32) / (n as f32));
+        // Z*[-m mod h] = conj(Z[(h - m) % h]); the FFT uses the +i twiddle
+        // convention, so the twiddle here is e^{+2πi m/n}.
+        let zc = scratch[(h - m) % h].conjugate();
+        let w = Complex32::from_polar(1.0, TWO_PI * (m as f32) / (n as f32));
         let sum = zm + zc;
         let diff = zm - zc;
         out[m] = Complex32::new(0.5, 0.0) * (sum - ii * (w * diff));
@@ -168,10 +191,10 @@ mod tests {
 
     #[test]
     fn radix2_roundtrip() {
-        let n = 16;
+        let n = 8;
         let orig: Vec<Complex32> = (0..n).map(|i| Complex32::new((i as f32).sin(), 0.0)).collect();
         let mut buf = orig.clone();
-        fft_radix2(&mut buf);
+        fft(&mut buf);
         ifft(&mut buf);
         assert!(approx_eq(&orig, &buf, 1e-4), "roundtrip failed: {:?}", buf);
     }
@@ -193,7 +216,7 @@ mod tests {
         let n = 16;
         let real: Vec<f32> = (0..n).map(|i| (i as f32 * 0.4).sin()).collect();
         let mut full: Vec<Complex32> = real.iter().map(|&x| Complex32::new(x, 0.0)).collect();
-        fft_radix2(&mut full);
+        fft(&mut full);
         let mut out = vec![Complex32::ZERO; n / 2];
         let mut scratch = vec![Complex32::ZERO; n / 2];
         real_fft(&real, &mut out, &mut scratch);

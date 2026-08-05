@@ -72,32 +72,31 @@ pub fn sqrt(x: f32) -> f32 {
     s
 }
 
-/// Sine. Range-reduces into `[-pi/2, pi/2]` then uses a 9th-degree Taylor.
+/// Sine. Range-reduces into `[-pi/2, pi/2]` then uses a 13th-degree Taylor.
 pub fn sin(x: f32) -> f32 {
     // Reduce to [-pi, pi).
     let mut y = x - TWO_PI * round(x / TWO_PI);
-    let mut sign = 1.0;
+    // Fold into [-pi/2, pi/2]; sin(pi - y) = sin(y) and sin(-pi - y) = sin(y),
+    // so the sign is preserved (no negation).
     if y > FRAC_PI_2 {
         y = PI - y;
-        sign = -1.0;
     } else if y < -FRAC_PI_2 {
         y = -PI - y;
-        sign = -1.0;
     }
     let x2 = y * y;
     let mut t = y;
     let mut term = y;
-    // t = y - y^3/3! + y^5/5! - y^7/7! + y^9/9!
-    for (i, denom) in [6.0, 120.0, 5040.0, 362880.0].iter().enumerate() {
-        term *= x2 / denom;
+        // t = y - y^3/3! + y^5/5! - y^7/7! + y^9/9! + y^11/11! - y^13/13!
+    for (i, denom) in [6.0, 120.0, 5040.0, 362880.0, 39916800.0, 6227020800.0].iter().enumerate() {
+        term *= x2;
         // terms alternate; index 0 -> subtract, 1 -> add, ...
         if i % 2 == 0 {
-            t -= term;
+            t -= term / denom;
         } else {
-            t += term;
+            t += term / denom;
         }
     }
-    sign * t
+    t
 }
 
 /// Cosine via phase shift of [`sin`].
@@ -129,7 +128,7 @@ pub fn ln(x: f32) -> f32 {
         term *= y2;
         t += term / denom;
     }
-    (e as f32) * LN2 + 2.0 * t
+    ((e + 1) as f32) * LN2 + 2.0 * t
 }
 
 /// Exponential via range reduction to `[-0.5 ln2, 0.5 ln2]` then Taylor.

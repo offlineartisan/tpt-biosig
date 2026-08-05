@@ -66,17 +66,18 @@ mod tests {
     #[test]
     fn detects_peaks() {
         let mut pd = PeakDetector::new(0.5, 3);
-        let sig = [0.0, 0.8, 0.3, 0.9, 0.2, 0.1];
+        // Two distinct peaks separated by >= refractory (3) samples: at idx 1 and 4.
+        let sig = [0.0, 0.8, 0.3, 0.1, 0.9, 0.2, 0.1];
         let mut peaks = heapless::Vec::<u32, 8>::new();
         for (t, &x) in sig.iter().enumerate() {
             if let Some(p) = pd.update(x, t as u32) {
                 let _ = peaks.push(p);
             }
         }
-        // Peaks at index 1 and 3.
+        // Peaks at index 1 and 4.
         assert_eq!(peaks.len(), 2);
         assert_eq!(peaks[0], 1);
-        assert_eq!(peaks[1], 3);
+        assert_eq!(peaks[1], 4);
     }
 
     #[test]

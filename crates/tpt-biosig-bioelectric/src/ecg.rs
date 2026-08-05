@@ -1,8 +1,16 @@
-//! ECG processing: baseline removal, bandpass, R-peak detection, HRV metrics.
+//! ECG processing: Pan-Tompkins R-peak detection + HRV metrics.
+//!
+//! Pipeline: bandpass (remove baseline wander + smooth) → derivative
+//! (QRS slope emphasis) → squaring → moving-window integration (collapses each
+//! QRS complex into one broad peak and suppresses the slower T wave) →
+//! episode-based peak detection with an adaptive threshold and refractory guard.
 
 use dsp::HighpassFilter;
-use dsp::PeakDetector;
+use dsp::LowpassFilter;
 use math::scalar::sqrt;
+
+/// Maximum integration window size (samples) supported at any sample rate.
+const MAX_INTEG_WIN: usize = 64;
 
 /// HRV summary computed from RR intervals (seconds).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -13,12 +21,29 @@ pub struct Hrv {
     pub pnn50_pct: f32,
 }
 
-/// ECG processor (Pan-Tompkins-style simplified pipeline).
+/// ECG processor (Pan-Tompkins pipeline).
 #[derive(Clone, Copy)]
 pub struct EcgProcessor {
     fs: f32,
-    hp: HighpassFilter, // baseline wander removal + QRS emphasis
-    peak: PeakDetector,
+    hp: HighpassFilter, // baseline wander removal (passes >~5 Hz)
+    lp: LowpassFilter,  // smooth + limit bandwidth (~15 Hz)
+    // Derivative delay line for the causal 5-tap operator.
+    d1: f32,
+    d2: f32,
+    d3: f32,
+    d4: f32,
+    // Moving-window integration ring buffer.
+    integ_buf: [f32; MAX_INTEG_WIN],
+    integ_idx: usize,
+    integ_filled: bool,
+    integ_sum: f32,
+    integ_win: usize,
+    // Episode tracker (one peak per above-threshold episode, at its max).
+    above: bool,
+    ep_max_val: f32,
+    ep_max_idx: u32,
+    last_peak_time: u32,
+    refractory_samples: u32,
     r_times: [u32; 16],
     r_idx: usize,
     r_count: usize,
@@ -35,10 +60,26 @@ impl EcgProcessor {
     /// `refractory_ms`.
     pub fn new(fs: f32, _threshold: f32, refractory_ms: f32) -> Self {
         let refractory_samples = (refractory_ms / 1000.0 * fs) as u32;
+        // Integration window ~0.12 s, clamped to the supported buffer size.
+        let win = ((0.12 * fs) as usize).clamp(8, MAX_INTEG_WIN);
         Self {
             fs,
-            hp: HighpassFilter::new(fs, 0.5, 0.7),
-            peak: PeakDetector::new(0.0, refractory_samples.max(1)),
+            hp: HighpassFilter::new(fs, 5.0, 0.7),
+            lp: LowpassFilter::new(fs, 15.0, 0.7),
+            d1: 0.0,
+            d2: 0.0,
+            d3: 0.0,
+            d4: 0.0,
+            integ_buf: [0.0; MAX_INTEG_WIN],
+            integ_idx: 0,
+            integ_filled: false,
+            integ_sum: 0.0,
+            integ_win: win,
+            above: false,
+            ep_max_val: 0.0,
+            ep_max_idx: 0,
+            last_peak_time: 0,
+            refractory_samples: refractory_samples.max(1),
             r_times: [0; 16],
             r_idx: 0,
             r_count: 0,
@@ -53,13 +94,25 @@ impl EcgProcessor {
 
     /// Feed one ECG sample (mV). Returns `Some(peak_index)` on each R peak.
     pub fn update(&mut self, x: f32) -> Option<u32> {
-        let hp = self.hp.process(x);
-        // Adaptive peak-hold threshold on the baseline-removed (QRS-emphasized)
-        // signal. Pan-Tompkins would bandpass/derivative/integrate first; the
-        // highpass lobe already yields a single clear peak per beat for clean
-        // signals.
-        if hp > self.max_est {
-            self.max_est = hp;
+        // 1) Bandpass: highpass removes baseline wander, lowpass smooths.
+        let band = self.lp.process(self.hp.process(x));
+
+        // 2) Derivative (causal 5-tap Pan-Tompkins operator, 1/8 scaling).
+        let deriv = 0.125 * (-band - 2.0 * self.d1 + 2.0 * self.d3 + self.d4);
+        self.d4 = self.d3;
+        self.d3 = self.d2;
+        self.d2 = self.d1;
+        self.d1 = band;
+
+        // 3) Squaring emphasises the QRS slope and rectifies.
+        let sq = deriv * deriv;
+
+        // 4) Moving-window integration collapses each QRS into one broad peak.
+        let integ = self.integ_push(sq);
+
+        // 5) Adaptive peak-hold threshold on the integrated signal.
+        if integ > self.max_est {
+            self.max_est = integ;
         } else {
             self.max_est *= 0.999;
         }
@@ -68,28 +121,69 @@ impl EcgProcessor {
         } else {
             0.0
         };
-        self.peak.set_threshold(self.threshold);
 
         let t = self.sample_index;
         self.sample_index += 1;
-        if let Some(p) = self.peak.update(hp, t) {
-            if self.r_count >= 2 {
-                let prev = self.r_times[(self.r_idx + self.r_times.len() - 1) % self.r_times.len()];
-                let rr = (p.wrapping_sub(prev)) as f32 / self.fs;
-                if self.last_rr_s > 0.0 {
-                    let dev = (rr - self.last_rr_s).abs() / self.last_rr_s;
-                    self.ectopic_flag = dev > 0.3;
-                }
-                self.last_rr_s = rr;
+
+        // 6) Episode-based detection: one peak per contiguous above-threshold
+        //    episode, emitted at its maximum (robust to plateaus).
+        let mut peak_out = None;
+        if self.threshold > 0.0 && integ > self.threshold {
+            if !self.above || integ > self.ep_max_val {
+                self.ep_max_val = integ;
+                self.ep_max_idx = t;
             }
-            self.r_times[self.r_idx] = p;
-            self.r_idx = (self.r_idx + 1) % self.r_times.len();
-            if self.r_count < self.r_times.len() {
-                self.r_count += 1;
+            self.above = true;
+        } else if self.above {
+            // Episode ended: emit its maximum if clear of the refractory guard.
+            self.above = false;
+            if t.saturating_sub(self.last_peak_time) >= self.refractory_samples {
+                let p = self.ep_max_idx;
+                self.last_peak_time = p;
+                self.record_peak(p);
+                peak_out = Some(p);
             }
-            Some(p)
+            self.ep_max_val = 0.0;
+        }
+        peak_out
+    }
+
+    /// Record a confirmed R-peak time and update RR-interval / ectopic state.
+    fn record_peak(&mut self, p: u32) {
+        if self.r_count >= 2 {
+            let prev = self.r_times[(self.r_idx + self.r_times.len() - 1) % self.r_times.len()];
+            let rr = (p.wrapping_sub(prev)) as f32 / self.fs;
+            if self.last_rr_s > 0.0 {
+                let dev = (rr - self.last_rr_s).abs() / self.last_rr_s;
+                self.ectopic_flag = dev > 0.3;
+            }
+            self.last_rr_s = rr;
+        }
+        self.r_times[self.r_idx] = p;
+        self.r_idx = (self.r_idx + 1) % self.r_times.len();
+        if self.r_count < self.r_times.len() {
+            self.r_count += 1;
+        }
+    }
+
+    /// Push a sample into the moving-window integration ring buffer and return
+    /// the current mean over the active window.
+    fn integ_push(&mut self, x: f32) -> f32 {
+        let win = self.integ_win;
+        if self.integ_filled {
+            self.integ_sum -= self.integ_buf[self.integ_idx];
+        }
+        self.integ_buf[self.integ_idx] = x;
+        self.integ_sum += x;
+        self.integ_idx = (self.integ_idx + 1) % win;
+        if self.integ_idx == 0 {
+            self.integ_filled = true;
+        }
+        let count = if self.integ_filled { win } else { self.integ_idx };
+        if count == 0 {
+            0.0
         } else {
-            None
+            self.integ_sum / count as f32
         }
     }
 
@@ -109,41 +203,43 @@ impl EcgProcessor {
 
     /// Compute HRV metrics from detected RR intervals.
     pub fn hrv(&self) -> Hrv {
+        let len = self.r_times.len();
         if self.r_count < 3 {
             return Hrv::default();
         }
-        let n = self.r_count;
+        // Number of consecutive RR intervals available.
+        let m = self.r_count - 1;
         let mut intervals = [0.0f32; 16];
-        for i in 0..n {
-            let a = self.r_times[(self.r_idx + self.r_times.len() - i - 1) % self.r_times.len()];
-            let b = self.r_times[(self.r_idx + self.r_times.len() - i - 2) % self.r_times.len()];
-            intervals[i] = (a.wrapping_sub(b)) as f32 / self.fs;
+        for j in 0..m {
+            let a = self.r_times[(self.r_idx + len - j - 1) % len];
+            let b = self.r_times[(self.r_idx + len - j - 2) % len];
+            intervals[j] = (a.wrapping_sub(b)) as f32 / self.fs;
         }
         let mut mean = 0.0;
-        for i in 0..n {
-            mean += intervals[i];
+        for j in 0..m {
+            mean += intervals[j];
         }
-        mean /= n as f32;
+        mean /= m as f32;
         let mut sdnn = 0.0;
-        for i in 0..n {
-            sdnn += (intervals[i] - mean) * (intervals[i] - mean);
+        for j in 0..m {
+            sdnn += (intervals[j] - mean) * (intervals[j] - mean);
         }
-        sdnn = sqrt(sdnn / n as f32);
+        sdnn = sqrt(sdnn / m as f32);
         let mut rmssd = 0.0;
         let mut nn50 = 0;
-        for i in 1..n {
-            let d = intervals[i] - intervals[i - 1];
+        for j in 1..m {
+            let d = intervals[j] - intervals[j - 1];
             rmssd += d * d;
             if d.abs() > 0.05 {
                 nn50 += 1;
             }
         }
-        rmssd = sqrt(rmssd / (n as f32 - 1.0));
+        rmssd = sqrt(rmssd / (m as f32 - 1.0));
         Hrv {
             mean_rr_s: mean,
             sdnn_s: sdnn,
             rmssd_s: rmssd,
-            pnn50_pct: 100.0 * nn50 as f32 / (n as f32 - 1.0),
+            pnn50_pct: 100.0 * nn50 as f32 / (m as f32 - 1.0),
         }
     }
 

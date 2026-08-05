@@ -1,0 +1,46 @@
+# Example `tpt-biosig-gateway` configuration.
+#
+#   tpt-biosig-gateway --config config.toml
+#
+# CLI flags (--listen-port / --db-backend / --db-url / --bind) override the
+# values below; the values below override the built-in defaults.
+
+[listen]
+# Address and port for the Wi-Fi / MQTT-bridge listeners (0 = ephemeral port).
+bind = "0.0.0.0"
+port = 7878
+# Length-framed stream ingestion (see `src/wire.rs`).
+tcp = true
+# Datagram ingestion: framed or bare postcard bytes.
+udp = true
+
+[storage]
+# "memory" (default), "sqlite" (feature `sqlite`) or "influxdb" (feature `influxdb`).
+backend = "sqlite"
+# SQLite file path, or the InfluxDB base URL.
+url = "biosig.db"
+# Where imaging frames are written when the InfluxDB backend is active.
+blob_dir = "blobs"
+# InfluxDB only.
+org = "tpt"
+bucket = "biosig"
+
+# Device pairing. With no [[devices]] entries every sender is accepted; as soon
+# as one device is listed the list becomes an allowlist.
+[[devices]]
+id = "wrist-01"
+name = "Left wrist band"
+ble_address = "C0:FF:EE:00:00:01"
+paired = true
+topics = ["tpt-biosig/wrist-01/ppg", "tpt-biosig/wrist-01/imu"]
+
+[[devices]]
+id = "chest-02"
+name = "Chest strap"
+paired = true
+topics = ["tpt-biosig/chest-02/ecg"]
+
+[mqtt]
+broker = "tcp://127.0.0.1:1883"
+client_id = "tpt-biosig-gateway"
+topics = ["tpt-biosig/+/ppg", "tpt-biosig/+/imu"]
