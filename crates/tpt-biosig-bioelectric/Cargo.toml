@@ -1,0 +1,13 @@
+[package]
+name = "tpt-biosig-bioelectric"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Bioelectric signal processing: ECG R-peak/HRV, EMG"
+
+[dependencies]
+tpt-biosig-core = { workspace = true }
+tpt-biosig-math = { workspace = true }
+tpt-biosig-dsp = { workspace = true }

@@ -1,0 +1,13 @@
+[package]
+name = "tpt-biosig-optical"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Optical signal processing: PPG, SpO2, NIR vein segmentation"
+
+[dependencies]
+tpt-biosig-core = { workspace = true }
+tpt-biosig-math = { workspace = true }
+tpt-biosig-dsp = { workspace = true }

@@ -1,0 +1,21 @@
+[package]
+name = "tpt-biosig-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Universal data models, sensor traits, and FHIR R5 mappings for tpt-biosig"
+
+[dependencies]
+serde = { workspace = true }
+postcard = { workspace = true }
+heapless = { workspace = true }
+tpt-biosig-math = { workspace = true, features = ["serde"] }
+
+[dev-dependencies]
+postcard = { workspace = true, features = ["use-std"] }
+serde = { workspace = true, features = ["derive"] }
+
+[features]
+default = []

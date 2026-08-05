@@ -1,0 +1,16 @@
+[package]
+name = "tpt-biosig-dsp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "no_std DSP primitives: filters, peak detection, envelopes, windows"
+
+[dependencies]
+tpt-biosig-math = { workspace = true }
+heapless = { workspace = true }
+micromath = { workspace = true }
+
+[dev-dependencies]
+tpt-biosig-math = { workspace = true, features = ["serde"] }

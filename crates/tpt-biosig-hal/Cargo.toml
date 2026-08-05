@@ -1,0 +1,14 @@
+[package]
+name = "tpt-biosig-hal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Hardware abstraction layer: sensor and AFE drivers (deferred to Phase 10)"
+
+[dependencies]
+embedded-hal = { workspace = true }
+embedded-hal-async = { workspace = true }
+tpt-biosig-core = { workspace = true }
+tpt-biosig-math = { workspace = true }

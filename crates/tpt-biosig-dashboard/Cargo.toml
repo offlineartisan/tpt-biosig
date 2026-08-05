@@ -1,0 +1,19 @@
+[package]
+name = "tpt-biosig-dashboard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Analytics & visualization dashboard (Axum/Leptos scaffold)"
+
+[[bin]]
+name = "tpt-biosig-dashboard"
+path = "src/main.rs"
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+postcard = { workspace = true, features = ["use-std"] }
+tpt-biosig-core = { workspace = true }
+tpt-biosig-math = { workspace = true }
+tpt-biosig-link = { workspace = true }

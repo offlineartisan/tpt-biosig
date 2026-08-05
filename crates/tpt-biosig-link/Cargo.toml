@@ -1,0 +1,17 @@
+[package]
+name = "tpt-biosig-link"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Transport and serialization layer for BiometricPacket payloads"
+
+[dependencies]
+postcard = { workspace = true }
+heapless = { workspace = true }
+tpt-biosig-core = { workspace = true }
+tpt-biosig-math = { workspace = true }
+
+[dev-dependencies]
+postcard = { workspace = true, features = ["use-std"] }

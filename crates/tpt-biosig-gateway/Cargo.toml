@@ -1,0 +1,28 @@
+[package]
+name = "tpt-biosig-gateway"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Local ingestion daemon: BLE/Wi-Fi listeners and time-series storage"
+
+[[bin]]
+name = "tpt-biosig-gateway"
+path = "src/main.rs"
+
+[dependencies]
+clap = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+postcard = { workspace = true, features = ["use-std"] }
+tpt-biosig-core = { workspace = true }
+tpt-biosig-math = { workspace = true }
+tpt-biosig-link = { workspace = true }
+rusqlite = { version = "0.31", optional = true, features = ["bundled"] }
+
+[features]
+default = []
+sqlite = ["dep:rusqlite"]
+influxdb = []

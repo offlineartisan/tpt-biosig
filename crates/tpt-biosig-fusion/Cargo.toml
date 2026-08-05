@@ -1,0 +1,12 @@
+[package]
+name = "tpt-biosig-fusion"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Multi-modal sensor fusion and spatial alignment"
+
+[dependencies]
+tpt-biosig-core = { workspace = true }
+tpt-biosig-math = { workspace = true }
