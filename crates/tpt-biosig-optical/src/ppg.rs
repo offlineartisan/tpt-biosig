@@ -198,6 +198,7 @@ mod tests {
 }
 
 // Local helper to avoid depending on `std::f32::consts` naming in no_std.
+#[cfg(test)]
 mod coref32 {
     pub const PI: f32 = 3.14159265;
 }

@@ -6,6 +6,10 @@
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
+// Sensor traits intentionally use `async fn in trait` (the simpler, pre-RPITIT
+// syntax) for firmware ergonomics; the firmware targets do not need `Send`
+// bounds on the returned futures.
+#![allow(async_fn_in_trait)]
 
 extern crate heapless;
 extern crate serde;

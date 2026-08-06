@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 /// A trimmed FHIR R5 `Observation`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Observation {
-    /// Logical id (e.g. "observation-ppg-<timestamp>").
+    /// Logical id (e.g. `"observation-ppg-<timestamp>"`).
     pub id: heapless::String<64>,
     /// LOINC-style code identifying the measurement.
     pub code: heapless::String<32>,

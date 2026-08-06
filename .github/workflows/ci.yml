@@ -64,6 +64,14 @@ jobs:
           -A clippy::unnecessary_map_or \
           -A clippy::approx_constant
 
+      - name: Documentation (no-deps, warnings denied)
+        run: cargo doc --workspace --no-deps --all-features
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+
+      - name: Benchmarks (compile check)
+        run: cargo bench --no-run -p tpt-biosig-math -p tpt-biosig-acoustic -p tpt-biosig-impedance
+
   no-std-check:
     name: no_std build check (firmware crates)
     runs-on: ubuntu-latest

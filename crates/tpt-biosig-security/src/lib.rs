@@ -85,7 +85,11 @@ pub fn seal(packet: &BiometricPacket, key: &Key) -> SealedPacket {
 
 /// Deterministic variant of [`seal`] taking an explicit nonce (used by tests
 /// and by callers that manage nonce uniqueness themselves).
-pub fn seal_with_nonce(packet: &BiometricPacket, key: &Key, nonce: &[u8; NONCE_LEN]) -> SealedPacket {
+pub fn seal_with_nonce(
+    packet: &BiometricPacket,
+    key: &Key,
+    nonce: &[u8; NONCE_LEN],
+) -> SealedPacket {
     let plaintext = postcard::to_allocvec(packet).expect("encode packet");
     let cipher = ChaCha20Poly1305::new(key.into());
     let nonce_obj = Nonce::from_slice(nonce);
@@ -114,7 +118,10 @@ pub fn open(sealed: &SealedPacket, key: &Key) -> Option<BiometricPacket> {
     }
     let cipher = ChaCha20Poly1305::new(key.into());
     let plaintext = cipher
-        .decrypt(Nonce::from_slice(&sealed.nonce), sealed.ciphertext.as_slice())
+        .decrypt(
+            Nonce::from_slice(&sealed.nonce),
+            sealed.ciphertext.as_slice(),
+        )
         .ok()?;
     postcard::from_bytes(&plaintext).ok()
 }
@@ -134,7 +141,11 @@ pub fn encrypt_backup(plaintext: &[u8], key: &Key) -> BackupEnvelope {
 }
 
 /// Deterministic variant of [`encrypt_backup`].
-pub fn encrypt_backup_with_nonce(plaintext: &[u8], key: &Key, nonce: &[u8; NONCE_LEN]) -> BackupEnvelope {
+pub fn encrypt_backup_with_nonce(
+    plaintext: &[u8],
+    key: &Key,
+    nonce: &[u8; NONCE_LEN],
+) -> BackupEnvelope {
     let cipher = ChaCha20Poly1305::new(key.into());
     let ciphertext = cipher
         .encrypt(Nonce::from_slice(nonce), plaintext)

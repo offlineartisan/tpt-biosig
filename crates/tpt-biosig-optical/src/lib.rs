@@ -16,6 +16,4 @@ pub mod ppg;
 pub mod vein;
 
 pub use ppg::PpgProcessor;
-pub use vein::{
-    rle_vein_map, sto2, NirFrame, VesselTopology,
-};
+pub use vein::{rle_vein_map, sto2, NirFrame, VesselTopology};

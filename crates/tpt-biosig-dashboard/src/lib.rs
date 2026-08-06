@@ -1,7 +1,7 @@
 //! `tpt-biosig-dashboard` — analytics & visualization backend (Phase 9).
 //!
 //! An [Axum](https://docs.rs/axum) application that exposes recorded
-//! [`BiometricPacket`](tpt_biosig_core::raw::BiometricPacket) sessions over
+//! [`BiometricPacket`] sessions over
 //! REST, streams live packets over WebSocket, exports FHIR R5 bundles and
 //! serves the WASM frontend's static assets.
 //!

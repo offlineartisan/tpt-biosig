@@ -16,7 +16,7 @@
 //!
 //! Nothing in the library allocates, no `unsafe` is used, and every
 //! floating-point routine comes from
-//! [`tpt_biosig_math::scalar`](math::scalar).
+//! [`math::scalar`].
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]

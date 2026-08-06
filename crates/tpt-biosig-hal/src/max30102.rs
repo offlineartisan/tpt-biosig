@@ -58,7 +58,11 @@ where
     }
 
     /// Set LED drive currents (0..255 -> ~0..50 mA, ~0.2 mA/LSB).
-    pub fn set_led_current(&mut self, red_ma: u8, ir_ma: u8) -> Result<(), Max30102Error<I2C::Error>> {
+    pub fn set_led_current(
+        &mut self,
+        red_ma: u8,
+        ir_ma: u8,
+    ) -> Result<(), Max30102Error<I2C::Error>> {
         self.write_reg(REG_LED1_PA, red_ma)?;
         self.write_reg(REG_LED2_PA, ir_ma)?;
         Ok(())

@@ -11,3 +11,10 @@ description = "Bioelectrical impedance analysis and EIT reconstruction"
 tpt-biosig-core = { workspace = true }
 tpt-biosig-math = { workspace = true }
 tpt-biosig-dsp = { workspace = true }
+
+[dev-dependencies]
+criterion = "0.5"
+
+[[bench]]
+name = "eit_bench"
+harness = false

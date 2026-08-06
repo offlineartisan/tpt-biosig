@@ -13,8 +13,7 @@
 //!   estimator, and spectral Doppler of a range-gated I/Q ensemble.
 //!
 //! Every buffer is a fixed-size array or a `heapless` container; nothing in the
-//! library allocates and no floating-point routine outside
-//! [`tpt_biosig_math`](math) is used.
+//! library allocates and no floating-point routine outside [`math`] is used.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]

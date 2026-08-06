@@ -9,7 +9,7 @@
 //! * [`LucasKanade`] — an iterative "LK-lite" differential estimator (single
 //!   level, bilinear warping, 2×2 normal equations). Converges to sub-pixel
 //!   accuracy for small displacements and is ideal for refining a block-match
-//!   result — see [`refine`].
+//!   result — see [`LucasKanade`].
 //!
 //! Both operate on row-major, tightly packed 8-bit frames of identical size and
 //! report a [`Displacement`] measured as the motion of the image content from

@@ -2,9 +2,9 @@
 //! reconstruction from a pre-computed forward sensitivity operator.
 //!
 //! The workspace ships only the four base drive positions of the 208×64
-//! sensitivity matrix (see [`sensitivity`]); the remaining twelve drives are
-//! recovered at run time by 90° rotations of the 8×8 cell grid via
-//! [`rotate_cell`]. Three reconstruction algorithms are provided:
+//! sensitivity matrix (see [`crate::sensitivity`]); the remaining twelve drives
+//! are recovered at run time by 90° rotations of the 8×8 cell grid via
+//! `rotate_cell`. Three reconstruction algorithms are provided:
 //!
 //! * [`EitReconstructor::back_projection`] — classic linear back-projection
 //!   (fast, low quality, real-time preview).

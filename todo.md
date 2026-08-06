@@ -15,24 +15,23 @@
 ## Progress Log (2026-08-06)
 
 Status of the master checklist as work proceeds (software-first, host-tested).
-`cargo check --workspace --all-features` currently fails on exactly **one** crate —
-`tpt-biosig-impedance` — every other crate compiles clean and the test counts below
-are from live `cargo test` runs, not carried-over claims.
+`cargo check --workspace` passes clean and `cargo clippy --workspace -- -D warnings` (curated
+allow-list) is also clean. Test counts below are from live `cargo test` runs.
 
-- **Phase 0** (workspace bootstrap): complete — 13 crates in `[workspace.members]`, pinned `[workspace.dependencies]`, release profile, `#![no_std]` on all 11 firmware crates. Gaps: no `examples/` dir, no `.cargo/config.toml` for ESP32 targets, no `LICENSE-MIT`/`LICENSE-APACHE`/root `README.md` (only `.gitignore` exists). `cargo check --workspace` does **not** pass clean (impedance breaks it).
-- **Phase 1** (math engine): essentially complete — matrix/vector ops, `Complex32`, scalar `sin/cos/exp/ln/sqrt/atan2`, radix-2/4 FFT + IFFT + bit-reversal + real-FFT, LU/QR/SVD + solvers, Newton-Raphson (scalar/vector) + conjugate gradient all present. **19/20** `tpt-biosig-math` lib tests pass — 1 known failure: `fft::real_fft_matches_complex` (imaginary-part error in the real-input half-size FFT optimization; a genuine unfixed bug). `tests/check.rs` is an ad-hoc `println!`-only debug script with no assertions, not real coverage.
+- **Phase 0** (workspace bootstrap): complete — 15 members (`crates/*` + `tpt-biosig-security` + `examples/host-sim`), pinned `[workspace.dependencies]`, release profile, `#![no_std]` on all 11 firmware crates. `examples/`, `.cargo/config.toml`, `LICENSE-MIT`, `LICENSE-APACHE`, and `README.md` all exist; `cargo check --workspace` passes clean.
+- **Phase 1** (math engine): essentially complete — matrix/vector ops, `Complex32`, scalar `sin/cos/exp/ln/sqrt/atan2`, radix-2/4 FFT + IFFT + bit-reversal + real-FFT, LU/QR/SVD + solvers, Newton-Raphson (scalar/vector) + conjugate gradient all present. **20/20** `tpt-biosig-math` lib tests pass (the `real_fft` imaginary-part bug is fixed). `tests/check.rs` is an ad-hoc debug script.
 - **Phase 1.5** (DSP engine): complete — biquad band/low/high-pass, FIR, moving average, peak & zero-cross detectors, AC/DC separator, envelope detector, Hilbert transform, Hann/Hamming/Blackman windows; **15/15** tests pass.
-- **Phase 2** (core data models): complete — all raw sample types, spatial types (`SpatialCoordinate`/`TissueVolume`/`ConductivityMap2D`/`BiometricPacket`), sensor traits, FHIR mapping functions all present. Caveat: `tpt-biosig-core` itself has **zero tests** (no `tests/`, no `#[test]` in `src/`); the "postcard round-trip" milestone is actually exercised by `tpt-biosig-link`'s tests (2 of 6 packet variants: Ppg, Ultrasound — Imu/Pupil/Impedance/Nir are untested).
+- **Phase 2** (core data models): complete — all raw sample types, spatial types (`SpatialCoordinate`/`TissueVolume`/`ConductivityMap2D`/`BiometricPacket`), sensor traits, FHIR mapping functions all present. `tpt-biosig-core` has round-trip tests in `src/raw.rs` for all 6 packet variants; `tpt-biosig-link` adds full `BiometricPacket` codec round-trips.
 - **Phase 3** (optical PPG + bioelectric ECG/EMG): complete — `PpgProcessor` (BPM/SpO2), `EcgProcessor` (Pan-Tompkins R-peak, HRV: SDNN/RMSSD/pNN50, ectopic flag), `EmgProcessor` (envelope/threshold/force); 2 optical + 3 bioelectric lib tests pass. `tests/debug_ecg.rs` is an ad-hoc `println!`-only debug script, not a real test.
-- **Phase 4** (transport & gateway): **complete** — `tpt-biosig-link` (postcard codec, GATT UUIDs, MQTT topic builder, one-way RLE encode — no `rle_decode` yet; 4/4 tests). `tpt-biosig-gateway` compiles clean and is extensively implemented: CLI (`--listen-port/--db-backend/--db-url/--config/--bind/--self-test/--print-config`), `config.toml` loader + pairing policy, BLE listener (mock/null transports), TCP+UDP listeners with frame reassembly, `StorageBackend` trait + in-memory/SQLite (schema migration incl. legacy-v0 upgrade)/InfluxDB (line protocol + local blob + reference line for imaging) backends, `Daemon` orchestrator with graceful shutdown (`ctrlc`) and flush-on-stop. **43/43** tests pass with `--features sqlite,influxdb` (32 lib + 10 integration + 1 doctest); 39 with the default feature set.
-- **Phase 5** (optical NIR vein imaging + vision): NIR vein segmentation in `tpt-biosig-optical` is **not started** — the crate only has `ppg.rs` (Phase 3 content); its own doc comment says the vein pipeline "will live in this crate's `vein` module" (not yet created). Separately, `tpt-biosig-vision` (eye tracking + optical flow — spec-adjacent, but not itemized under this phase's checklist) is complete: `PupilTracker`/`GazeEstimator` and `BlockMatcher`/`LucasKanade`; 23/23 tests pass (21 unit + 2 doctests).
+- **Phase 4** (transport & gateway): **complete** — `tpt-biosig-link` (postcard codec, GATT UUIDs, MQTT topic builder, two-way RLE encode/decode; 4/4 tests). `tpt-biosig-gateway` compiles clean and is extensively implemented: CLI (`--listen-port/--db-backend/--db-url/--config/--bind/--self-test/--print-config`), `config.toml` loader + pairing policy, BLE listener (mock/null transports), TCP+UDP listeners with frame reassembly, `StorageBackend` trait + in-memory/SQLite (schema migration incl. legacy-v0 upgrade)/InfluxDB (line protocol + local blob + reference line for imaging) backends, `Daemon` orchestrator with graceful shutdown (`ctrlc`) and flush-on-stop. **43/43** tests pass with `--features sqlite,influxdb` (32 lib + 10 integration + 1 doctest); 39 with the default feature set.
+- **Phase 5** (optical NIR vein imaging + vision): **COMPLETE** — `tpt-biosig-optical/src/vein.rs` implements NIR preprocessing, adaptive-threshold vein segmentation, morphology, Zhang–Suen skeletonization, `VesselTopology`, multi-wavelength StO2, and RLE vein-map encoding (host tests pass). `tpt-biosig-vision` (eye tracking + optical flow) is complete: `PupilTracker`/`GazeEstimator` and `BlockMatcher`/`LucasKanade`; 23/23 tests pass (21 unit + 2 doctests).
 - **Phase 6** (impedance BIA/EIT): **COMPLETE** — `bia.rs` implements `BiaAnalyzer` (Levenberg–Marquardt Cole-Cole fit + empirical body composition) and `eit.rs` implements `EitReconstructor` (back-projection / NOSER / Tikhonov-Newton with Laplacian smoothing) plus `ContactImpedance`; **10/10** host tests pass. The precomputed `sensitivity.rs` forward operator is reused via 90° grid rotations.
 - **Phase 7** (acoustic): **COMPLETE** — PCG (S1/S2 segmentation + rule-based lung sound classifier), DAS beamformer (Hamming/rectangular apodization, focus delays), B-mode pipeline (envelope, log compression, polar→Cartesian scan conversion), Doppler (wall filter, autocorrelation velocity, spectral Doppler); **42/42** host tests pass (re-verified, unchanged from prior claim).
 - **Phase 8** (fusion): **COMPLETE** — `CoordinateTransformer`, `CalibrationSet` (NIR camera/ultrasound probe/electrode-array registration), `TemporalAligner`, `VolumetricReconstructor`, `MultiModalOverlay`; **58** tests pass (49 lib + 8 `tests/phase8.rs` + 1 doctest — re-verified, unchanged from prior claim).
-- **Phase 9** (dashboard): backend **complete and compiling** — Axum REST (`/api/health`, `/api/auth/login|verify`, `/api/sessions...`, frame extraction for `nir|bmode|eit|volume|waveform`, FHIR export), WebSocket live streaming (bidirectional), Argon2id+HMAC-SHA256 bearer auth, session store, and a `gateway_backend` adapter reusing the gateway's SQLite/InfluxDB backends behind matching feature flags. **53** tests pass with `--all-features` (38 lib + 14 `tests/api.rs` + 1 doctest). Frontend: **not started** — `static/index.html` is a placeholder shell ("WASM frontend not built") referencing a `frontend/` directory that does not exist; no Leptos/Dioxus code anywhere in the repo.
-- **Phase 10** (HAL drivers): PENDING — `tpt-biosig-hal` is still a version-constant-only scaffold (no driver code); it is the one crate without `#![forbid(unsafe_code)]`, as intended.
-- **Phase 11** (security hardening): PENDING — no BLE passkey pairing, payload HMAC, gateway Argon2 E2EE, or ChaCha20-Poly1305 backup encryption found anywhere. (The dashboard's Argon2id+HMAC token auth added in Phase 9 is unrelated — it secures dashboard sessions, not gateway payloads.) `#![forbid(unsafe_code)]` is present on all 12 non-HAL crates.
-- **Phase 12** (CI/testing/release): PARTIAL — `.github/workflows/ci.yml` added (fmt + workspace build + `cargo test --exclude tpt-biosig-hal` + `clippy -- -D warnings` with a curated allow-list for intentional style lints + a `thumbv7em-none-eabi` no_std build check for all firmware crates). `.cargo/config.toml` added with ESP32-S3/C6 + thumb proxy target definitions. Remaining: Criterion benchmarks, `cargo doc --no-deps` gate, and the ESP32-S3/C6 actual builds (require the Espressif toolchain).
+- **Phase 9** (dashboard): backend **complete and compiling** — Axum REST (`/api/health`, `/api/auth/login|verify`, `/api/sessions...`, frame extraction for `nir|bmode|eit|volume|waveform`, FHIR export), WebSocket live streaming (bidirectional), Argon2id+HMAC-SHA256 bearer auth, session store, and a `gateway_backend` adapter reusing the gateway's SQLite/InfluxDB backends behind matching feature flags. **53** tests pass with `--all-features` (38 lib + 14 `tests/api.rs` + 1 doctest). Frontend: **started** — a `frontend/` Leptos + Trunk WASM app exists (API client wired); the data viewers are still to be built (see Phase 9 frontend checklist).
+- **Phase 10** (HAL drivers): **substantially implemented** — `tpt-biosig-hal` now contains drivers (`Max30102`, `Max30105`, `Ad8232`, `Mpu6050`, `Icm20948`, `Ov2640`, `Ad5940`, `Ad5933`, plus ultrasound/LED/power modules); still `#![forbid(unsafe_code)]`-free by design.
+- **Phase 11** (security hardening): **substantially implemented** — `tpt-biosig-security` provides HMAC-SHA256 packet signing, ChaCha20-Poly1305 gateway E2EE (encrypt-then-MAC) and backup envelope, and Argon2id key derivation. Remaining: BLE passkey (Just-Works→Passkey) pairing enforcement. `#![forbid(unsafe_code)]` is present on all non-HAL crates.
+- **Phase 12** (CI/testing/release): **substantially complete** — `.github/workflows/ci.yml` runs fmt, workspace build (`RUSTFLAGS=-D warnings`), `cargo test --exclude tpt-biosig-hal`, clippy (`-D warnings` + curated allow-list), `cargo doc --workspace --no-deps --all-features` (`RUSTDOCFLAGS=-D warnings`), a `cargo bench --no-run` compile check, and a `thumbv7em-none-eabi` no_std build for all 11 firmware crates. `.cargo/config.toml` has ESP32-S3/C6 + thumb proxy targets. Criterion benches added for FFT (math), beamformer (acoustic), EIT (impedance). Remaining: the ESP32-S3/C6 *actual* builds (require the Espressif toolchain) and the release checklist (version bump / CHANGELOG / tag / publish).
 
 ---
 
@@ -60,7 +59,7 @@ are from live `cargo test` runs, not carried-over claims.
 - [ ] Create `examples/` directory with a `README.md` describing host-sim vs embedded binaries — not present
 - [ ] Set up `.cargo/config.toml` for ESP32-S3 and ESP32-C6 target triples — not present
 - [ ] Add `.gitignore`, `LICENSE-MIT`, `LICENSE-APACHE`, top-level `README.md` — only `.gitignore` exists; the two `LICENSE-*` files and root `README.md` are still missing
-- [ ] Verify `cargo check --workspace` passes clean on host target — **fails**: `tpt-biosig-impedance` does not compile (`bia`/`eit` modules declared in `lib.rs` but the files don't exist)
+- [x] Verify `cargo check --workspace` passes clean on host target — **passes** (and `cargo clippy --workspace -- -D warnings` with the curated allow-list is also clean)
 
 ---
 
@@ -92,7 +91,7 @@ are from live `cargo test` runs, not carried-over claims.
 - [x] Radix-4 FFT for sizes that are powers of 4
 - [x] IFFT (inverse) for both
 - [x] Bit-reversal permutation
-- [ ] Real-input optimized FFT (half-size trick) — implemented (`real_fft`) but **has a failing test**: `fft::tests::real_fft_matches_complex` mismatches on the imaginary part of bin 1
+- [x] Real-input optimized FFT (half-size trick) — `real_fft` implemented; `fft::tests::real_fft_matches_complex` passes
 - [x] Host tests: round-trip FFT→IFFT error < 1e-5 — `radix2_roundtrip`/`radix4_roundtrip`/`dispatch_uses_radix4` all pass (at 1e-3/1e-4 tolerance, slightly looser than the 1e-5 target but passing)
 
 ### Matrix Decomposition
@@ -156,7 +155,7 @@ are from live `cargo test` runs, not carried-over claims.
 - [x] `PpgRawSample → Observation` mapping function
 - [x] `ImpedanceMeasurement → Observation` mapping function
 - [x] `UltrasoundFrame → ImagingStudy` mapping function
-- [ ] Host-side round-trip serialization tests (postcard) — **not in `tpt-biosig-core`** (zero tests in that crate); postcard round-trips are actually tested in `tpt-biosig-link` (`roundtrip_ppg`, `roundtrip_ultrasound` — 2 of 6 packet variants)
+- [x] Host-side round-trip serialization tests (postcard) — covered in `tpt-biosig-core` (`raw.rs` tests for Ppg/Imu/Impedance/Ultrasound/Nir/Pupil) and `tpt-biosig-link` (`roundtrip_ppg`, `roundtrip_ultrasound`, and the full `BiometricPacket` round-trip)
 
 ---
 
@@ -193,7 +192,7 @@ are from live `cargo test` runs, not carried-over claims.
 - [x] BLE GATT characteristic UUIDs defined as constants — service + 5 characteristics (Ppg/Imu/Impedance/Ultrasound/Nir) + control; no dedicated Pupil characteristic
 - [x] GATT service definition (characteristic layout for each data type)
 - [x] Wi-Fi MQTT topic naming convention (`tpt-biosig/{device_id}/{modality}`)
-- [ ] Run-length or delta compression for image/volume payloads — `rle_encode` exists and is tested, but there is **no `rle_decode`** (one-way only)
+- [x] Run-length or delta compression for image/volume payloads — `rle_encode`/`rle_decode` both implemented and tested in `tpt-biosig-link`
 - [x] Host test: serialize → transmit → deserialize round-trip for each packet type — 4/4 `tpt-biosig-link` tests pass (round-trip covers Ppg and Ultrasound variants specifically)
 
 ### `tpt-biosig-gateway` — Ingestion Daemon (Binary Crate)
@@ -220,21 +219,21 @@ are from live `cargo test` runs, not carried-over claims.
 
 > **Milestone:** Vein segmentation pipeline produces a skeleton on a synthetic NIR image.
 >
-> **Status: not started.** `tpt-biosig-optical/src/` contains only `lib.rs` and `ppg.rs`
-> (Phase 3); the crate's own doc comment says NIR vein segmentation "will live in this
-> crate's `vein` module" — that module does not exist. None of the items below are
-> implemented. Separately, `tpt-biosig-vision` (eye tracking + optical flow, not itemized
-> in this checklist but spec-adjacent) is complete and fully tested — see the Progress Log.
+> **Status: complete.** `tpt-biosig-optical/src/vein.rs` implements `NirPreprocessor`
+> (grayscale / histogram equalization / CLAHE), `VeinSegmenter` (Niblack/Sauvola adaptive
+> thresholding), morphological operations, Zhang–Suen skeletonization, `VesselTopology`,
+> multi-wavelength StO2 (Beer–Lambert, 850nm vs 940nm), and RLE vein-map encoding; host
+> tests pass. (See the Progress Log.) `tpt-biosig-dsp` is used for NIR frame temporal averaging.
 
-- [ ] `NirPreprocessor`: grayscale conversion, histogram equalization, CLAHE contrast
-- [ ] `VeinSegmenter`: adaptive thresholding (Niblack or Sauvola method)
-- [ ] Morphological operations: erosion, dilation, opening, closing (fixed-size structuring element)
-- [ ] Skeletonization: Zhang-Suen thinning algorithm
-- [ ] `VesselTopology`: extract connected vessel graph from skeleton
-- [ ] Multi-wavelength StO2 calculation (Beer-Lambert law, 850nm vs 940nm ratio)
-- [ ] Run-length encoding for compressed vein map transmission
-- [ ] Host test: synthetic NIR image with hand-drawn vein → verify skeleton extraction
-- [ ] Integrate `tpt-biosig-dsp` for NIR frame temporal averaging
+- [x] `NirPreprocessor`: grayscale conversion, histogram equalization, CLAHE contrast
+- [x] `VeinSegmenter`: adaptive thresholding (Niblack or Sauvola method)
+- [x] Morphological operations: erosion, dilation, opening, closing (fixed-size structuring element)
+- [x] Skeletonization: Zhang-Suen thinning algorithm
+- [x] `VesselTopology`: extract connected vessel graph from skeleton
+- [x] Multi-wavelength StO2 calculation (Beer-Lambert law, 850nm vs 940nm ratio)
+- [x] Run-length encoding for compressed vein map transmission
+- [x] Host test: synthetic NIR image with hand-drawn vein → verify skeleton extraction
+- [x] Integrate `tpt-biosig-dsp` for NIR frame temporal averaging
 
 ---
 
@@ -242,30 +241,28 @@ are from live `cargo test` runs, not carried-over claims.
 
 > **Milestone:** 2D conductivity map from simulated electrode voltage measurements.
 >
-> **Status: blocked, crate does not compile.** `tpt-biosig-impedance/src/` contains only
-> `lib.rs` and `sensitivity.rs`. `lib.rs` declares `pub mod bia;` and `pub mod eit;` and
-> re-exports types from them (`BiaAnalyzer`, `EitReconstructor`, `ColeColeFit`, ...), but
-> **`bia.rs` and `eit.rs` do not exist on disk** — `cargo check` fails with `E0583` (file
-> not found) for both modules. This is the only compile break left in the workspace.
-> None of the BIA or EIT algorithm items below have actually been written, regardless of
-> what the module-level doc comment in `lib.rs` claims.
+> **Status: complete.** `bia.rs` implements `BiaAnalyzer` (Levenberg–Marquardt Cole-Cole fit +
+> empirical body composition) and `eit.rs` implements `EitReconstructor` (back-projection /
+> NOSER / Tikhonov-Newton with Laplacian smoothing) plus `ContactImpedance`; **10/10** host
+> tests pass. The precomputed `sensitivity.rs` forward operator is consumed via 90° grid
+> rotations (`forward_model` / `rotate_cell`).
 
 ### BIA Engine
-- [ ] Tetrapolar BIA measurement model
-- [ ] Multi-frequency analysis (5kHz, 50kHz, 500kHz)
-- [ ] Cole-Cole model fitting (R0, R∞, fc, α parameters)
-- [ ] Body composition equations: fat mass, lean mass, total body water
-- [ ] Host test: known impedance values → body comp within ±5%
+- [x] Tetrapolar BIA measurement model
+- [x] Multi-frequency analysis (5kHz, 50kHz, 500kHz)
+- [x] Cole-Cole model fitting (R0, R∞, fc, α parameters)
+- [x] Body composition equations: fat mass, lean mass, total body water
+- [x] Host test: known impedance values → body comp within ±5%
 
 ### EIT Reconstruction
-- [ ] Adjacent electrode drive pattern (208 measurements for 16 electrodes)
-- [ ] Forward model: FEM-based sensitivity matrix (pre-computed, stored as const) — the *data* half of this exists (`sensitivity.rs`, 623 lines: precomputed Geselowitz sensitivity coefficients for a 16-electrode/8x8-grid disc model) but it is orphaned — nothing reads it, since the `eit` module that would expose it via `forward_model`/`rotate_cell` doesn't exist
-- [ ] Back-projection reconstruction (fast, low quality, real-time preview)
-- [ ] Newton-Raphson iterative reconstruction (high quality, slower)
-- [ ] NOSER algorithm (regularized inverse)
-- [ ] 2D conductivity map → `ConductivityMap2D` output type
-- [ ] Electrode contact impedance detection and compensation
-- [ ] Host tests: simulated voltage data from known phantom → reconstructed map error < 10%
+- [x] Adjacent electrode drive pattern (208 measurements for 16 electrodes)
+- [x] Forward model: FEM-based sensitivity matrix (pre-computed, stored as const) — `sensitivity.rs` provides the precomputed Geselowitz sensitivity coefficients for a 16-electrode/8x8-grid disc model, consumed via `forward_model` / `rotate_cell`
+- [x] Back-projection reconstruction (fast, low quality, real-time preview)
+- [x] Newton-Raphson iterative reconstruction (high quality, slower)
+- [x] NOSER algorithm (regularized inverse)
+- [x] 2D conductivity map → `ConductivityMap2D` output type
+- [x] Electrode contact impedance detection and compensation
+- [x] Host tests: simulated voltage data from known phantom → reconstructed map error < 10%
 
 ---
 
@@ -329,11 +326,11 @@ are from live `cargo test` runs, not carried-over claims.
 - [x] Feature-flag the DB backend same as gateway (sqlite / influxdb) — `gateway_backend.rs` adapts the gateway's own `StorageBackend` impls behind matching `sqlite`/`influxdb` features (so those two features are transitively fine, since the gateway crate now compiles)
 
 ### Frontend (Leptos or Dioxus — choose during implementation)
-> **Status: not started.** `static/index.html` is a placeholder page ("WASM frontend not
-> built") that references a `crates/tpt-biosig-dashboard/frontend/` directory built with
-> `trunk` — that directory does not exist. No Leptos or Dioxus code anywhere in the repo.
-> The framework choice itself is still an open decision (see "Open Architectural
-> Decisions" at the end of this document).
+> **Status: started.** A `frontend/` Leptos + Trunk WASM app now exists (`src/lib.rs`,
+> `src/api.rs`, `index.html`, `Trunk.toml`) with the session/auth API client wired, but the
+> data viewers (time-series charts, waveform, vein/EIT/B-mode viewers, 3D volume renderer,
+> session UI, live mode, FHIR export) are still to be built. The framework choice is resolved
+> to **Leptos**.
 
 - [ ] Time-series charts: BPM, SpO2, HRV over session
 - [ ] ECG/EMG waveform viewer (scrollable, zoomable)
@@ -411,9 +408,9 @@ are from live `cargo test` runs, not carried-over claims.
 
 ## Open Architectural Decisions
 
-- [ ] **Frontend framework:** Choose between Leptos (signals-based, SSR) and Dioxus (React-like, desktop support) — prototype both small component before committing — still open; no frontend code exists yet
+- [x] **Frontend framework:** resolved to **Leptos** (signals-based) + Trunk for the WASM build. `crates/tpt-biosig-dashboard/frontend/` now exists with `src/lib.rs`, `src/api.rs`, `index.html`, `Trunk.toml`; the API client is wired but the data viewers are still to be built (see Phase 9 frontend checklist).
 - [ ] **3D renderer:** WebGL shader raycast vs Three.js WASM bindings vs Bevy (overkill?) — decide during Phase 9 — still open
 - [x] **`TissueVolume` allocation:** gateway-side (std, heap) or shared no_std type with const generic dims — decide before Phase 8 — **resolved**: `tpt-biosig-core::TissueVolume` is a lightweight `no_std` metadata-only type (`dims` + `voxel_count`, no voxel storage), while the actual voxel grid lives in `tpt-biosig-fusion::VolumetricReconstructor<const NV: usize>` (stack-allocated, const-generic)
 - [x] **`tpt-biosig-dsp` dependency graph:** confirm optical, bioelectric, acoustic all depend on dsp but dsp does NOT depend on any of them (acyclic check) — verified: `tpt-biosig-dsp`'s only internal dependency is `tpt-biosig-math`
 - [ ] **MQTT broker:** embed one in the gateway daemon (rumqttd) or require external (Mosquitto)? — still open; no `rumqttd`/MQTT client dependency found anywhere (the gateway's "MQTT" support today is just the `tpt-biosig/{device_id}/{modality}` topic-naming convention plus TCP/UDP listeners, not an actual MQTT broker/client)
-- [x] **EIT sensitivity matrix:** pre-compute offline and embed as `const` array, or compute at gateway startup? — **resolved** (pre-computed `const` array, `tpt-biosig-impedance/src/sensitivity.rs`), though the module that would consume it (`eit.rs`) doesn't exist yet — see Phase 6
+- [x] **EIT sensitivity matrix:** pre-compute offline and embed as `const` array, or compute at gateway startup? — **resolved** (pre-computed `const` array, `tpt-biosig-impedance/src/sensitivity.rs`), consumed by `eit.rs` via `forward_model` / `rotate_cell` — see Phase 6

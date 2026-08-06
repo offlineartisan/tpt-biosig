@@ -6,12 +6,11 @@
 //! 3D volume slices, session management, live WebSocket feed, and FHIR export.
 
 use leptos::ev;
-use leptos::html::{Canvas, HtmlElement};
 use leptos::mount::mount_to_body;
 use leptos::prelude::*;
 use wasm_bindgen::prelude::*;
 use web_sys::js_sys;
-use web_sys::{CanvasRenderingContext2d, HtmlAnchorElement, Blob, Document, Url};
+use web_sys::{CanvasRenderingContext2d, HtmlAnchorElement, Blob, Url};
 
 mod api;
 use api::*;
@@ -125,18 +124,18 @@ fn SessionBar(
 ) -> impl IntoView {
     let (label, set_label) = signal(String::new());
     let (subject, set_subject) = signal(String::new());
-    let create = create_action(move |(_l, _s): &(String, String)| {
+    let create = create_action(move |(l, s): &(String, String)| {
         let c = client.clone();
-        let l = _l.clone();
-        let s = _s.clone();
+        let l = l.clone();
+        let s = s.clone();
         async move { c.create_session(&l, &s).await }
     });
     view! {
         <div class="sessions">
             <select
-                on:change=move |ev| {
+                on:change=move |ev: ev::Event| {
                     let v = event_target_value(&ev);
-                    if !v.is_empty() { on_select.call(v); }
+                    if !v.is_empty() { on_select(v); }
                 }
             >
                 <option value="">"— sessions —"</option>
@@ -152,8 +151,8 @@ fn SessionBar(
                         .collect::<Vec<_>>()
                 }}
             </select>
-            <input placeholder="label" on:input=move |ev| set_label.set(event_target_value(&ev))/>
-            <input placeholder="subject" on:input=move |ev| set_subject.set(event_target_value(&ev))/>
+            <input placeholder="label" on:input=move |ev: ev::Event| set_label.set(event_target_value(&ev))/>
+            <input placeholder="subject" on:input=move |ev: ev::Event| set_subject.set(event_target_value(&ev))/>
             <button on:click=move |_| {
                 let l = label.get(); let s = subject.get();
                 if !l.is_empty() { create.dispatch((l, s)); }
@@ -192,7 +191,6 @@ fn SessionManager(client: Client, id: String) -> impl IntoView {
 
 #[component]
 fn TimeSeriesChart(client: Client, id: String, live: ReadSignal<bool>) -> impl IntoView {
-    let canvas: NodeRef<Canvas> = NodeRef::new();
     let data = create_resource(
         move || (id.clone(), live.get()),
         move |(i, _)| {
@@ -204,20 +202,18 @@ fn TimeSeriesChart(client: Client, id: String, live: ReadSignal<bool>) -> impl I
         },
     );
     create_effect({
-        let canvas = canvas.clone();
         move |_| {
             let _ = data.get();
             if let Some(Some(resp)) = data.get() {
-                draw_timeseries(canvas.get(), &resp.packets);
+                draw_timeseries("ts-canvas", &resp.packets);
             }
         }
     });
-    view! { <canvas node_ref=canvas width="900" height="320" class="viewer"/> }
+    view! { <canvas id="ts-canvas" width="900" height="320" class="viewer"/> }
 }
 
 #[component]
 fn WaveformViewer(client: Client, id: String) -> impl IntoView {
-    let canvas: NodeRef<Canvas> = NodeRef::new();
     let (modality, set_modality) = signal("ppg".to_string());
     let data = create_resource(
         move || (id.clone(), modality.get()),
@@ -227,29 +223,27 @@ fn WaveformViewer(client: Client, id: String) -> impl IntoView {
         },
     );
     create_effect({
-        let canvas = canvas.clone();
         move |_| {
             let _ = data.get();
             if let Some(Some(resp)) = data.get() {
-                draw_waveform(canvas.get(), &modality.get(), &resp.packets);
+                draw_waveform("wf-canvas", &modality.get(), &resp.packets);
             }
         }
     });
     view! {
         <div>
-            <select on:change=move |ev| set_modality.set(event_target_value(&ev))>
+            <select on:change=move |ev: ev::Event| set_modality.set(event_target_value(&ev))>
                 <option value="ppg">"PPG"</option>
                 <option value="imu">"IMU"</option>
                 <option value="impedance">"Impedance"</option>
             </select>
-            <canvas node_ref=canvas width="900" height="320" class="viewer"/>
+            <canvas id="wf-canvas" width="900" height="310" class="viewer"/>
         </div>
     }
 }
 
 #[component]
 fn VeinViewer(client: Client, id: String) -> impl IntoView {
-    let canvas: NodeRef<Canvas> = NodeRef::new();
     let frame = create_resource(
         move || id.clone(),
         move |i| {
@@ -258,25 +252,23 @@ fn VeinViewer(client: Client, id: String) -> impl IntoView {
         },
     );
     create_effect({
-        let canvas = canvas.clone();
         move |_| {
             let _ = frame.get();
             if let Some(Some(f)) = frame.get() {
-                draw_graymask(canvas.get(), &f, false);
+                draw_graymask("vein-canvas", &f, false);
             }
         }
     });
     view! {
         <div>
             <p class="hint">"Grayscale NIR frame with optional vein mask overlay."</p>
-            <canvas node_ref=canvas width="512" height="512" class="viewer"/>
+            <canvas id="vein-canvas" width="512" height="512" class="viewer"/>
         </div>
     }
 }
 
 #[component]
 fn EitHeatmap(client: Client, id: String) -> impl IntoView {
-    let canvas: NodeRef<Canvas> = NodeRef::new();
     let frame = create_resource(
         move || id.clone(),
         move |i| {
@@ -285,25 +277,23 @@ fn EitHeatmap(client: Client, id: String) -> impl IntoView {
         },
     );
     create_effect({
-        let canvas = canvas.clone();
         move |_| {
             let _ = frame.get();
             if let Some(Some(f)) = frame.get() {
-                draw_heatmap(canvas.get(), &f);
+                draw_heatmap("eit-canvas", &f);
             }
         }
     });
     view! {
         <div>
             <p class="hint">"2D conductivity map (S/m)."</p>
-            <canvas node_ref=canvas width="512" height="512" class="viewer"/>
+            <canvas id="eit-canvas" width="512" height="512" class="viewer"/>
         </div>
     }
 }
 
 #[component]
 fn BmodeViewer(client: Client, id: String) -> impl IntoView {
-    let canvas: NodeRef<Canvas> = NodeRef::new();
     let frame = create_resource(
         move || id.clone(),
         move |i| {
@@ -312,25 +302,23 @@ fn BmodeViewer(client: Client, id: String) -> impl IntoView {
         },
     );
     create_effect({
-        let canvas = canvas.clone();
         move |_| {
             let _ = frame.get();
             if let Some(Some(f)) = frame.get() {
-                draw_graymask(canvas.get(), &f, true);
+                draw_graymask("bmode-canvas", &f, true);
             }
         }
     });
     view! {
         <div>
             <p class="hint">"B-mode grayscale with Doppler overlay."</p>
-            <canvas node_ref=canvas width="512" height="512" class="viewer"/>
+            <canvas id="bmode-canvas" width="512" height="512" class="viewer"/>
         </div>
     }
 }
 
 #[component]
 fn VolumeViewer(client: Client, id: String) -> impl IntoView {
-    let canvas: NodeRef<Canvas> = NodeRef::new();
     let frame = create_resource(
         move || id.clone(),
         move |i| {
@@ -339,18 +327,17 @@ fn VolumeViewer(client: Client, id: String) -> impl IntoView {
         },
     );
     create_effect({
-        let canvas = canvas.clone();
         move |_| {
             let _ = frame.get();
             if let Some(Some(f)) = frame.get() {
-                draw_volume_slices(canvas.get(), &f);
+                draw_volume_slices("vol-canvas", &f);
             }
         }
     });
     view! {
         <div>
             <p class="hint">"3D tissue volume rendered as three orthogonal slices (axial / coronal / sagittal)."</p>
-            <canvas node_ref=canvas width="900" height="320" class="viewer"/>
+            <canvas id="vol-canvas" width="900" height="320" class="viewer"/>
         </div>
     }
 }
@@ -359,10 +346,14 @@ fn VolumeViewer(client: Client, id: String) -> impl IntoView {
 // Canvas helpers
 // ---------------------------------------------------------------------------
 
-fn ctx(canvas: Option<HtmlElement<Canvas>>) -> Option<CanvasRenderingContext2d> {
-    let canvas = canvas?;
-    let c = canvas.get_context("2d").ok()??;
-    c.dyn_into::<CanvasRenderingContext2d>().ok()
+/// Resolve a canvas 2D context by element id (avoids Leptos `HtmlElement`
+/// typing, which is renderer-feature dependent).
+fn ctx(id: &str) -> Option<CanvasRenderingContext2d> {
+    let window = web_sys::window()?;
+    let doc = window.document()?;
+    let el = doc.get_element_by_id(id)?;
+    let canvas: web_sys::HtmlCanvasElement = el.dyn_into().ok()?;
+    canvas.get_context("2d").ok()?.dyn_into::<CanvasRenderingContext2d>().ok()
 }
 
 fn clear(ctx: &CanvasRenderingContext2d, w: f64, h: f64) {
@@ -373,12 +364,11 @@ fn clear(ctx: &CanvasRenderingContext2d, w: f64, h: f64) {
     ctx.set_font("12px system-ui, sans-serif");
 }
 
-fn draw_timeseries(canvas: Option<HtmlElement<Canvas>>, packets: &[BiometricPacket]) {
-    let Some(ctx) = ctx(canvas) else { return };
+fn draw_timeseries(id: &str, packets: &[BiometricPacket]) {
+    let Some(ctx) = ctx(id) else { return };
     let w = 900.0;
     let h = 320.0;
     clear(&ctx, w, h);
-    // Extract BPM proxy from PPG IR mean and SpO2-ish from red/ir ratio.
     let mut ir: Vec<f32> = Vec::new();
     let mut ratio: Vec<f32> = Vec::new();
     for p in packets {
@@ -393,23 +383,17 @@ fn draw_timeseries(canvas: Option<HtmlElement<Canvas>>, packets: &[BiometricPack
     plot_series(&ctx, &ratio, 0.0, 1.5, w, h, "#60a5fa");
 }
 
-fn draw_waveform(canvas: Option<HtmlElement<Canvas>>, modality: &str, packets: &[BiometricPacket]) {
-    let Some(ctx) = ctx(canvas) else { return };
+fn draw_waveform(id: &str, modality: &str, packets: &[BiometricPacket]) {
+    let Some(ctx) = ctx(id) else { return };
     let w = 900.0;
     let h = 320.0;
     clear(&ctx, w, h);
     let mut series: Vec<f32> = Vec::new();
     for p in packets {
         match (modality, p) {
-            ("ppg", BiometricPacket::Ppg(s)) => {
-                series.push(s.ir as f32);
-            }
-            ("imu", BiometricPacket::Imu(s)) => {
-                series.push(s.az);
-            }
-            ("impedance", BiometricPacket::Impedance(s)) => {
-                series.push(s.magnitude);
-            }
+            ("ppg", BiometricPacket::Ppg(s)) => series.push(s.ir as f32),
+            ("imu", BiometricPacket::Imu(s)) => series.push(s.az),
+            ("impedance", BiometricPacket::Impedance(s)) => series.push(s.magnitude),
             _ => {}
         }
     }
@@ -418,8 +402,8 @@ fn draw_waveform(canvas: Option<HtmlElement<Canvas>>, modality: &str, packets: &
     plot_series(&ctx, &series, min, max, w, h, ACCENT);
 }
 
-fn draw_graymask(canvas: Option<HtmlElement<Canvas>>, f: &FrameView, overlay_diagonal: bool) {
-    let Some(ctx) = ctx(canvas) else { return };
+fn draw_graymask(id: &str, f: &FrameView, overlay_diagonal: bool) {
+    let Some(ctx) = ctx(id) else { return };
     let w = f.width as f64;
     let h = f.height as f64;
     ctx.set_fill_style_str("#0b0f17");
@@ -430,7 +414,7 @@ fn draw_graymask(canvas: Option<HtmlElement<Canvas>>, f: &FrameView, overlay_dia
         for x in 0..f.width as usize {
             let idx = y * f.width as usize + x;
             let v = f.values.get(idx).copied().unwrap_or(0.0);
-            let n = f.normalize(v);
+            let n = f.normalize(v) as f64;
             let g = (n * 255.0) as u8;
             ctx.set_fill_style_str(&format!("#{g:02x}{g:02x}{g:02x}"));
             ctx.fill_rect(x as f64 * cw, y as f64 * ch, cw + 0.5, ch + 0.5);
@@ -457,8 +441,8 @@ fn draw_graymask(canvas: Option<HtmlElement<Canvas>>, f: &FrameView, overlay_dia
     }
 }
 
-fn draw_heatmap(canvas: Option<HtmlElement<Canvas>>, f: &FrameView) {
-    let Some(ctx) = ctx(canvas) else { return };
+fn draw_heatmap(id: &str, f: &FrameView) {
+    let Some(ctx) = ctx(id) else { return };
     let w = f.width as f64;
     let h = f.height as f64;
     ctx.set_fill_style_str("#0b0f17");
@@ -469,15 +453,15 @@ fn draw_heatmap(canvas: Option<HtmlElement<Canvas>>, f: &FrameView) {
         for x in 0..f.width as usize {
             let idx = y * f.width as usize + x;
             let v = f.values.get(idx).copied().unwrap_or(0.0);
-            let n = f.normalize(v);
+            let n = f.normalize(v) as f64;
             ctx.set_fill_style_str(&heat(n));
             ctx.fill_rect(x as f64 * cw, y as f64 * ch, cw + 0.5, ch + 0.5);
         }
     }
 }
 
-fn draw_volume_slices(canvas: Option<HtmlElement<Canvas>>, f: &FrameView) {
-    let Some(ctx) = ctx(canvas) else { return };
+fn draw_volume_slices(id: &str, f: &FrameView) {
+    let Some(ctx) = ctx(id) else { return };
     let w = 900.0;
     let h = 320.0;
     clear(&ctx, w, h);
@@ -494,7 +478,7 @@ fn draw_volume_slices(canvas: Option<HtmlElement<Canvas>>, f: &FrameView) {
             for x in 0..f.width as usize {
                 let idx = s * wh + y * f.width as usize + x;
                 let v = f.values.get(idx).copied().unwrap_or(0.0);
-                let n = f.normalize(v);
+                let n = f.normalize(v) as f64;
                 if n > 0.2 {
                     let g = (n * 255.0) as u8;
                     ctx.set_fill_style_str(&format!("#{g:02x}{g:02x}ff"));
@@ -521,6 +505,8 @@ fn plot_series(
         ctx.fill_text("no data", 12.0, 24.0).ok();
         return;
     }
+    let min = min as f64;
+    let max = max as f64;
     let span = (max - min).max(1e-6);
     ctx.set_stroke_style_str(color);
     ctx.set_line_width(1.5);
@@ -528,7 +514,7 @@ fn plot_series(
     let n = series.len() as f64;
     for (i, &v) in series.iter().enumerate() {
         let x = (i as f64 / n.max(1.0)) * w;
-        let y = h - ((v - min) / span) * h;
+        let y = h - ((v as f64 - min) / span) * h;
         if i == 0 {
             ctx.move_to(x, y);
         } else {
@@ -539,7 +525,7 @@ fn plot_series(
 }
 
 /// Turbo-ish blue→green→red map for heatmaps.
-fn heat(t: f32) -> String {
+fn heat(t: f64) -> String {
     let t = t.clamp(0.0, 1.0);
     let r = (255.0 * (1.5 - (1.0 - t).abs() * 2.0).clamp(0.0, 1.0)) as u8;
     let g = (255.0 * (1.5 - (t - 0.5).abs() * 2.0).clamp(0.0, 1.0)) as u8;
@@ -547,21 +533,32 @@ fn heat(t: f32) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
-fn event_target_value(ev: &leptos::ev::Event) -> String {
-    let target = ev.target().unwrap();
-    target.dyn_into::<web_sys::HtmlElement>().unwrap().value()
+fn event_target_value(ev: &ev::Event) -> String {
+    match ev.target() {
+        Some(target) => {
+            let el: web_sys::HtmlInputElement = target.unchecked_into();
+            el.value()
+        }
+        None => String::new(),
+    }
 }
 
 fn download_text(name: &str, text: &str) {
     if let Some(window) = web_sys::window() {
-        if let Ok(doc) = window.document().dyn_into::<Document>() {
-            if let Ok(a) = doc.create_element("a").dyn_into::<HtmlAnchorElement>() {
-                let blob = Blob::new_with_str(text);
-                if let Ok(url) = Url::create_object_url_with_blob(&blob) {
-                    a.set_href(&url);
-                    a.set_download(name);
-                    let _ = a.click();
-                    Url::revoke_object_url(&url).ok();
+        if let Some(doc) = window.document() {
+            if let Ok(a) = doc
+                .create_element("a")
+                .unwrap()
+                .dyn_into::<HtmlAnchorElement>()
+            {
+                let arr = js_sys::Uint8Array::from(text.as_bytes());
+                if let Ok(blob) = Blob::new_with_u8_array_sequence(&arr) {
+                    if let Ok(url) = Url::create_object_url_with_blob(&blob) {
+                        a.set_href(&url);
+                        a.set_download(name);
+                        let _ = a.click();
+                        Url::revoke_object_url(&url).ok();
+                    }
                 }
             }
         }

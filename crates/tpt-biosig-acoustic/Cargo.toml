@@ -12,3 +12,10 @@ tpt-biosig-core = { workspace = true }
 tpt-biosig-math = { workspace = true }
 tpt-biosig-dsp = { workspace = true }
 heapless = { workspace = true }
+
+[dev-dependencies]
+criterion = "0.5"
+
+[[bench]]
+name = "beamformer_bench"
+harness = false

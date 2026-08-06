@@ -106,8 +106,8 @@ impl<const N: usize> NirFrame<N> {
             return;
         }
         let (w, h) = (self.w, self.h);
-        let tx = (w + tile - 1) / tile;
-        let ty = (h + tile - 1) / tile;
+        let tx = w.div_ceil(tile);
+        let ty = h.div_ceil(tile);
         let mut out = [0u8; N];
         let clip_n = (clip * (tile * tile) as f32 / 256.0).max(1.0);
         for by in 0..ty {
@@ -431,12 +431,7 @@ impl VesselTopology {
 /// (nm). Returns tissue oxygen saturation in `[0,1]`. `eps_o2hb`/`eps_hhb` are
 /// the molar extinction coefficients of oxy-/deoxy-haemoglobin at each
 /// wavelength; defaults approximate the 850nm / 940nm LED pair.
-pub fn sto2(
-    a1: f32,
-    a2: f32,
-    eps_o2hb: [f32; 2],
-    eps_hhb: [f32; 2],
-) -> f32 {
+pub fn sto2(a1: f32, a2: f32, eps_o2hb: [f32; 2], eps_hhb: [f32; 2]) -> f32 {
     let (e11, e12) = (eps_o2hb[0], eps_hhb[0]);
     let (e21, e22) = (eps_o2hb[1], eps_hhb[1]);
     let det = e11 * e22 - e12 * e21;

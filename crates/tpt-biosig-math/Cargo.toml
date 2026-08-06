@@ -18,3 +18,8 @@ serde = ["dep:serde"]
 
 [dev-dependencies]
 serde = { workspace = true, features = ["derive"] }
+criterion = "0.5"
+
+[[bench]]
+name = "fft_bench"
+harness = false

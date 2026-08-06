@@ -14,7 +14,7 @@
 //! Only the four base drive positions `(0,1) (1,2) (2,3) (3,4)` are stored: a 90-degree
 //! rotation of the domain maps electrode `i` to `i + 4` and is an exact permutation of
 //! the 8x8 grid, so the remaining twelve drive positions are recovered at run time by
-//! [`super::eit::rotate_cell`]. This keeps the whole 208x64 forward operator in 3328
+//! `rotate_cell`. This keeps the whole 208x64 forward operator in 3328
 //! stored coefficients.
 
 /// Fraction of each grid cell that lies inside the masked circular domain.

@@ -5,8 +5,7 @@
 //!    (or I/Q)        (Hilbert magnitude)     (dB, dynamic range)   (polar → Cartesian)
 //! ```
 //!
-//! Envelope detection uses the FFT-based Hilbert transform from
-//! [`tpt_biosig_dsp`](dsp): the analytic signal `x + j·H{x}` has the RF pulse as
+//! Envelope detection uses the FFT-based Hilbert transform from [`dsp`]: the analytic signal `x + j·H{x}` has the RF pulse as
 //! its real part and the quadrature component as its imaginary part, so its
 //! magnitude is exactly the demodulated echo amplitude. When the front end
 //! already delivers baseband I/Q, [`envelope_from_iq`] skips the transform and
