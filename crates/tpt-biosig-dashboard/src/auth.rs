@@ -227,7 +227,8 @@ impl AuthService {
 
         let mut mac = HmacSha256::new_from_slice(&self.key).map_err(|_| AuthError::BadSignature)?;
         mac.update(&payload);
-        mac.verify_slice(&sig).map_err(|_| AuthError::BadSignature)?;
+        mac.verify_slice(&sig)
+            .map_err(|_| AuthError::BadSignature)?;
 
         let claims: TokenClaims =
             serde_json::from_slice(&payload).map_err(|_| AuthError::MalformedToken)?;
@@ -309,7 +310,10 @@ mod tests {
     fn rejects_expired_token() {
         let a = svc().with_ttl_secs(10);
         let token = a.issue_token_at("operator", 1_000).expect("issue");
-        assert_eq!(a.verify_token_at(&token, 1_005).map(|c| c.sub), Ok("operator".to_string()));
+        assert_eq!(
+            a.verify_token_at(&token, 1_005).map(|c| c.sub),
+            Ok("operator".to_string())
+        );
         assert_eq!(a.verify_token_at(&token, 1_010), Err(AuthError::Expired));
     }
 

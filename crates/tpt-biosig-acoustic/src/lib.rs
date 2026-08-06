@@ -40,9 +40,7 @@ pub use doppler::{
     autocorrelation_r1, mean_doppler_frequency, nyquist_velocity, remove_clutter_mean,
     spectral_doppler, velocity_from_iq, DopplerConfig, WallFilter, MAX_ENSEMBLE,
 };
-pub use pcg::{
-    HeartSound, HeartSoundEvent, LungSoundClass, LungSoundDetector, PcgProcessor,
-};
+pub use pcg::{HeartSound, HeartSoundEvent, LungSoundClass, LungSoundDetector, PcgProcessor};
 
 /// Semantic version of the acoustic crate.
 pub const ACOUSTIC_VERSION: &str = "0.1.0";

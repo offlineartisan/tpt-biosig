@@ -315,7 +315,13 @@ mod tests {
         let ab = a.then(&b);
         let p = SpatialCoordinate::new(3.0, -1.0, 2.0);
         let expected = b.transform_point(&a.transform_point(&p));
-        assert_close(&ab.transform_point(&p), expected.x, expected.y, expected.z, 1e-4);
+        assert_close(
+            &ab.transform_point(&p),
+            expected.x,
+            expected.y,
+            expected.z,
+            1e-4,
+        );
     }
 
     #[test]
@@ -345,7 +351,12 @@ mod tests {
 
     #[test]
     fn rotations_stay_orthonormal() {
-        let tf = CoordinateTransformer::from_euler_translation(PI / 5.0, PI / 7.0, PI / 3.0, ZERO_TRANSLATION);
+        let tf = CoordinateTransformer::from_euler_translation(
+            PI / 5.0,
+            PI / 7.0,
+            PI / 3.0,
+            ZERO_TRANSLATION,
+        );
         assert!(tf.is_rigid(1e-3), "error {}", tf.orthonormality_error());
     }
 

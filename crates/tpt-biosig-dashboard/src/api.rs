@@ -121,7 +121,9 @@ impl From<FrameError> for ApiError {
     fn from(e: FrameError) -> Self {
         match e {
             FrameError::Store(s) => ApiError::from(s),
-            FrameError::OutOfRange { .. } | FrameError::NoData(_) => ApiError::NotFound(e.to_string()),
+            FrameError::OutOfRange { .. } | FrameError::NoData(_) => {
+                ApiError::NotFound(e.to_string())
+            }
         }
     }
 }
@@ -413,7 +415,10 @@ pub async fn fhir_export(
 pub fn extract_token(req: &Request) -> Option<String> {
     if let Some(value) = req.headers().get(header::AUTHORIZATION) {
         if let Ok(s) = value.to_str() {
-            if let Some(rest) = s.strip_prefix("Bearer ").or_else(|| s.strip_prefix("bearer ")) {
+            if let Some(rest) = s
+                .strip_prefix("Bearer ")
+                .or_else(|| s.strip_prefix("bearer "))
+            {
                 return Some(rest.trim().to_string());
             }
         }
@@ -473,10 +478,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/sessions/{id}/live", get(live_ws));
 
     if state.config.require_auth {
-        protected = protected.layer(middleware::from_fn_with_state(
-            state.clone(),
-            require_token,
-        ));
+        protected = protected.layer(middleware::from_fn_with_state(state.clone(), require_token));
     }
 
     Router::new()

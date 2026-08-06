@@ -63,9 +63,7 @@ impl std::error::Error for ConfigError {}
 
 /// Storage backend selector, shared by the `config.toml` and the `--db-backend`
 /// CLI flag.
-#[derive(
-    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum,
-)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "lowercase")]
 #[value(rename_all = "lowercase")]
 pub enum BackendKind {
@@ -313,7 +311,8 @@ topics = ["tpt-biosig/+/imu"]
         assert_eq!(cfg.storage.url.as_deref(), Some("biosig.db"));
         assert_eq!(cfg.devices.len(), 2);
         assert_eq!(
-            cfg.device("wrist-01").and_then(|d| d.ble_address.as_deref()),
+            cfg.device("wrist-01")
+                .and_then(|d| d.ble_address.as_deref()),
             Some("C0:FF:EE:00:00:01")
         );
         assert!(cfg.is_paired("wrist-01"));

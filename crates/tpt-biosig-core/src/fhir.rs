@@ -80,7 +80,10 @@ pub fn ppg_to_observation(s: &PpgRawSample) -> Observation {
 /// Map an impedance measurement to a FHIR Observation (magnitude, in ohms).
 pub fn impedance_to_observation(m: &ImpedanceMeasurement) -> Observation {
     Observation {
-        id: make_id("observation-imp", m.electrode_pair.0 as u64 * 256 + m.electrode_pair.1 as u64),
+        id: make_id(
+            "observation-imp",
+            m.electrode_pair.0 as u64 * 256 + m.electrode_pair.1 as u64,
+        ),
         code: to_hstring::<32>("impedance"),
         value: m.magnitude,
         unit: to_hstring::<16>("ohm"),

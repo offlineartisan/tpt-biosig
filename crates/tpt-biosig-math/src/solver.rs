@@ -30,7 +30,13 @@ where
 /// Vector Newton-Raphson solver for `F(x) = 0`.
 ///
 /// `f` returns the residual vector, `jac` the Jacobian matrix.
-pub fn newton_vector<const N: usize, F, J>(f: F, jac: J, x0: Vector<f32, N>, tol: f32, max_iter: usize) -> Vector<f32, N>
+pub fn newton_vector<const N: usize, F, J>(
+    f: F,
+    jac: J,
+    x0: Vector<f32, N>,
+    tol: f32,
+    max_iter: usize,
+) -> Vector<f32, N>
 where
     F: Fn(&Vector<f32, N>) -> Vector<f32, N>,
     J: Fn(&Vector<f32, N>) -> Matrix<f32, N, N>,
@@ -112,7 +118,10 @@ mod tests {
     fn newton_vector_system() {
         // x^2 + y^2 = 1, x - y = 0  ->  x = y = 1/sqrt(2)
         let f = |x: &Vector<f32, 2>| {
-            Vector::<f32, 2>::new([x.data[0] * x.data[0] + x.data[1] * x.data[1] - 1.0, x.data[0] - x.data[1]])
+            Vector::<f32, 2>::new([
+                x.data[0] * x.data[0] + x.data[1] * x.data[1] - 1.0,
+                x.data[0] - x.data[1],
+            ])
         };
         let j = |x: &Vector<f32, 2>| {
             Matrix::<f32, 2, 2>::new([[2.0 * x.data[0], 2.0 * x.data[1]], [1.0, -1.0]])

@@ -111,7 +111,9 @@ fn mock_ble_transport_feeds_storage() {
     assert_eq!(stats.notifications, 7);
     assert_eq!(stats.stored, 7);
     assert_eq!(stats.errors, 0);
-    let stored = lock_storage(&storage).query_range(None, 0, u64::MAX).unwrap();
+    let stored = lock_storage(&storage)
+        .query_range(None, 0, u64::MAX)
+        .unwrap();
     assert_eq!(stored.len(), 7);
     assert!(stored.iter().all(|r| r.device_id == "wrist-01"));
 }
@@ -172,9 +174,18 @@ fn udp_sender_to_gateway_ingest() {
 
     let guard = lock_storage(&storage);
     assert_eq!(guard.count(), 2);
-    assert_eq!(guard.query_range(Some("udp-dev"), 0, u64::MAX).unwrap().len(), 1);
     assert_eq!(
-        guard.query_range(Some("127.0.0.1"), 0, u64::MAX).unwrap().len(),
+        guard
+            .query_range(Some("udp-dev"), 0, u64::MAX)
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        guard
+            .query_range(Some("127.0.0.1"), 0, u64::MAX)
+            .unwrap()
+            .len(),
         1
     );
 }
@@ -264,7 +275,10 @@ mod sqlite_tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("tpt-biosig-{tag}-{}-{nanos}.db", std::process::id()))
+        std::env::temp_dir().join(format!(
+            "tpt-biosig-{tag}-{}-{nanos}.db",
+            std::process::id()
+        ))
     }
 
     #[test]
@@ -372,7 +386,13 @@ mod sqlite_tests {
         }
         assert_eq!(backend.count(), 3);
         assert_eq!(backend.query_range(None, 0, u64::MAX).unwrap().len(), 3);
-        assert_eq!(backend.imaging_frames(Some("dev"), 0, u64::MAX).unwrap().len(), 1);
+        assert_eq!(
+            backend
+                .imaging_frames(Some("dev"), 0, u64::MAX)
+                .unwrap()
+                .len(),
+            1
+        );
     }
 }
 

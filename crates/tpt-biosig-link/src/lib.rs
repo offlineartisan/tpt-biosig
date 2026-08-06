@@ -53,10 +53,12 @@ pub fn decode(buf: &[u8]) -> Result<BiometricPacket, postcard::Error> {
     postcard::from_bytes(buf)
 }
 
-/// Run-length encode `data` into `out` (pairs of [value, count]).
-/// Returns the number of bytes written (always even). `out` must be at least
-/// `2 * data.len()` to be safe; returns an error via truncation by returning the
-/// written length (caller checks). This is a simple, allocation-free RLE.
+/// Run-length encode `data` into `out` (pairs of `[value, count]`).
+/// Returns the number of bytes written (always even). `count` is capped at
+/// `255` per pair, so runs longer than that are emitted as multiple pairs;
+/// this keeps the encoding lossless regardless of run length. `out` must be
+/// large enough (`2 * runs` pairs) or encoding stops early (caller compares the
+/// written length against the true run count). Allocation-free RLE.
 pub fn rle_encode(data: &[u8], out: &mut [u8]) -> usize {
     if data.is_empty() {
         return 0;
@@ -65,18 +67,45 @@ pub fn rle_encode(data: &[u8], out: &mut [u8]) -> usize {
     let mut i = 0usize;
     while i < data.len() {
         let v = data[i];
-        let mut count = 1u32;
-        while i + (count as usize) < data.len() && data[i + (count as usize)] == v && count < u32::MAX {
-            count += 1;
+        let mut run = 0usize;
+        while i + run < data.len() && data[i + run] == v {
+            run += 1;
         }
-        if w + 2 <= out.len() {
+        let mut remaining = run;
+        while remaining > 0 {
+            let chunk = remaining.min(255);
+            if w + 2 > out.len() {
+                return w;
+            }
             out[w] = v;
-            out[w + 1] = (count & 0xff) as u8;
+            out[w + 1] = chunk as u8;
             w += 2;
-        } else {
-            break;
+            remaining -= chunk;
         }
-        i += count as usize;
+        i += run;
+    }
+    w
+}
+
+/// Decode RLE data produced by [`rle_encode`] (pairs of `[value, count]`).
+/// Expands each pair into `count` repetitions of `value`, writing into `out`
+/// and returning the number of bytes written. Stops early (returning the
+/// partial count) if `out` is too small. `count` is an 8-bit value matching
+/// the encoding, so runs longer than 255 are split by the encoder.
+pub fn rle_decode(data: &[u8], out: &mut [u8]) -> usize {
+    let mut w = 0usize;
+    let mut i = 0usize;
+    while i + 1 < data.len() {
+        let v = data[i];
+        let count = data[i + 1] as usize;
+        for _ in 0..count {
+            if w >= out.len() {
+                return w;
+            }
+            out[w] = v;
+            w += 1;
+        }
+        i += 2;
     }
     w
 }
@@ -127,5 +156,29 @@ mod tests {
     fn topic_format() {
         let t = mqtt_topic("dev01", "ppg");
         assert_eq!(t.as_str(), "tpt-biosig/dev01/ppg");
+    }
+
+    #[test]
+    fn rle_roundtrip() {
+        let data = [1u8, 1, 1, 2, 2, 3, 7, 7, 7, 7, 0, 0, 9];
+        let mut enc = [0u8; 64];
+        let n = rle_encode(&data, &mut enc);
+        assert_eq!(n, 12);
+        let mut dec = [0u8; 64];
+        let m = rle_decode(&enc[..n], &mut dec);
+        assert_eq!(m, data.len());
+        assert_eq!(&dec[..m], &data);
+    }
+
+    #[test]
+    fn rle_decode_handles_long_runs() {
+        let data = [5u8; 300];
+        let mut enc = [0u8; 64];
+        let n = rle_encode(&data, &mut enc);
+        assert_eq!(n, 4);
+        let mut dec = [0u8; 300];
+        let m = rle_decode(&enc[..n], &mut dec);
+        assert_eq!(m, 300);
+        assert!(dec.iter().all(|&b| b == 5));
     }
 }

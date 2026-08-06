@@ -156,10 +156,7 @@ pub fn modality_name(p: &BiometricPacket) -> &'static str {
 /// Whether the packet carries an imaging/volume payload that is stored as a
 /// blob (JSON in SQLite, a local file plus reference in InfluxDB).
 pub fn is_imaging(p: &BiometricPacket) -> bool {
-    matches!(
-        p,
-        BiometricPacket::Ultrasound(_) | BiometricPacket::Nir(_)
-    )
+    matches!(p, BiometricPacket::Ultrasound(_) | BiometricPacket::Nir(_))
 }
 
 /// Scalar fields of a packet, used to populate the numeric time-series table
@@ -273,7 +270,9 @@ pub fn open_backend(cfg: &StorageConfig) -> Result<Box<dyn StorageBackend + Send
                     .blob_dir
                     .clone()
                     .unwrap_or_else(|| std::path::PathBuf::from("blobs"));
-                Ok(Box::new(crate::influx::InfluxBackend::new(url).with_blob_dir(blob_dir)))
+                Ok(Box::new(
+                    crate::influx::InfluxBackend::new(url).with_blob_dir(blob_dir),
+                ))
             }
             #[cfg(not(feature = "influxdb"))]
             {
@@ -314,7 +313,8 @@ impl StorageBackend for InMemoryBackend {
         device_id: &str,
         packet: &BiometricPacket,
     ) -> Result<(), StorageError> {
-        self.store.push(StoredPacket::new(device_id, packet.clone()));
+        self.store
+            .push(StoredPacket::new(device_id, packet.clone()));
         Ok(())
     }
 
@@ -520,9 +520,10 @@ mod sqlite_impl {
                 )
                 .map_err(|e| StorageError::Query(e.to_string()))?;
             let rows = stmt
-                .query_map(params![clamp_bound(from_us), clamp_bound(to_us), device_id], |r| {
-                    r.get::<_, String>(0)
-                })
+                .query_map(
+                    params![clamp_bound(from_us), clamp_bound(to_us), device_id],
+                    |r| r.get::<_, String>(0),
+                )
                 .map_err(|e| StorageError::Query(e.to_string()))?;
             let mut out = Vec::new();
             for r in rows {
@@ -625,7 +626,8 @@ mod sqlite_impl {
                 .map_err(|e| StorageError::Write(e.to_string()))?;
             }
 
-            tx.commit().map_err(|e| StorageError::Write(e.to_string()))?;
+            tx.commit()
+                .map_err(|e| StorageError::Write(e.to_string()))?;
             Ok(())
         }
 
@@ -644,13 +646,16 @@ mod sqlite_impl {
                 )
                 .map_err(|e| StorageError::Query(e.to_string()))?;
             let rows = stmt
-                .query_map(params![clamp_bound(from_us), clamp_bound(to_us), device_id], |row| {
-                    Ok((
-                        row.get::<_, String>(0)?,
-                        row.get::<_, i64>(1)?,
-                        row.get::<_, Vec<u8>>(2)?,
-                    ))
-                })
+                .query_map(
+                    params![clamp_bound(from_us), clamp_bound(to_us), device_id],
+                    |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, i64>(1)?,
+                            row.get::<_, Vec<u8>>(2)?,
+                        ))
+                    },
+                )
                 .map_err(|e| StorageError::Query(e.to_string()))?;
 
             let mut out = Vec::new();

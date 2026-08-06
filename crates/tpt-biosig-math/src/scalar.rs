@@ -66,7 +66,7 @@ pub fn sqrt(x: f32) -> f32 {
     let y = f32::from_bits(0x5f3759df - (bits >> 1));
     // y now approximates 1/sqrt(x); convert to sqrt seed.
     let mut s = x * y; // s ≈ sqrt(x)
-    // Two Newton iterations on s to refine sqrt directly.
+                       // Two Newton iterations on s to refine sqrt directly.
     s = 0.5 * (s + x / s);
     s = 0.5 * (s + x / s);
     s
@@ -86,8 +86,11 @@ pub fn sin(x: f32) -> f32 {
     let x2 = y * y;
     let mut t = y;
     let mut term = y;
-        // t = y - y^3/3! + y^5/5! - y^7/7! + y^9/9! + y^11/11! - y^13/13!
-    for (i, denom) in [6.0, 120.0, 5040.0, 362880.0, 39916800.0, 6227020800.0].iter().enumerate() {
+    // t = y - y^3/3! + y^5/5! - y^7/7! + y^9/9! + y^11/11! - y^13/13!
+    for (i, denom) in [6.0, 120.0, 5040.0, 362880.0, 39916800.0, 6227020800.0]
+        .iter()
+        .enumerate()
+    {
         term *= x2;
         // terms alternate; index 0 -> subtract, 1 -> add, ...
         if i % 2 == 0 {
@@ -119,7 +122,7 @@ pub fn ln(x: f32) -> f32 {
     let e = (((bits >> 23) & 0xff) as i32) - 127;
     let m_bits = (bits & 0x7fffff) | 0x3f000000;
     let m = f32::from_bits(m_bits); // in [0.5, 1)
-    // y = (m - 1) / (m + 1) in [-1/3, 1/3]; ln(m) = 2*(y + y^3/3 + y^5/5 + ...)
+                                    // y = (m - 1) / (m + 1) in [-1/3, 1/3]; ln(m) = 2*(y + y^3/3 + y^5/5 + ...)
     let y = (m - 1.0) / (m + 1.0);
     let y2 = y * y;
     let mut t = y;

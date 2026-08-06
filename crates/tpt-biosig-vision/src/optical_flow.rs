@@ -142,14 +142,7 @@ impl BlockMatcher {
     }
 
     /// Estimate the displacement of a single region of interest.
-    pub fn estimate_roi(
-        &self,
-        prev: &[u8],
-        next: &[u8],
-        w: u16,
-        h: u16,
-        roi: Roi,
-    ) -> Displacement {
+    pub fn estimate_roi(&self, prev: &[u8], next: &[u8], w: u16, h: u16, roi: Roi) -> Displacement {
         let n = (w as usize).saturating_mul(h as usize);
         if n == 0 || prev.len() < n || next.len() < n {
             return Displacement::ZERO;
@@ -444,11 +437,7 @@ impl LucasKanade {
                     count += 1;
                 }
             }
-            residual = if count == 0 {
-                0.0
-            } else {
-                err / count as f32
-            };
+            residual = if count == 0 { 0.0 } else { err / count as f32 };
             let du = (a22 * b1 - a12 * b2) / det;
             let dv = (a11 * b2 - a12 * b1) / det;
             u += du;
@@ -699,7 +688,11 @@ mod tests {
         let est = BlockMatcher::new().estimate_roi(&a, &b, W as u16, H as u16, roi);
         assert!(abs(est.dx - 4.0) < 0.5, "dx = {}", est.dx);
         assert!(abs(est.dy - 3.0) < 0.5, "dy = {}", est.dy);
-        assert!(abs(est.magnitude() - 5.0) < 0.6, "|d| = {}", est.magnitude());
+        assert!(
+            abs(est.magnitude() - 5.0) < 0.6,
+            "|d| = {}",
+            est.magnitude()
+        );
     }
 
     #[test]
@@ -713,6 +706,9 @@ mod tests {
             Displacement::ZERO
         );
         let mut out: [Displacement; 1] = [Displacement::ZERO; 1];
-        assert_eq!(m.flow_field(&big, &big, W as u16, H as u16, 4, 4, &mut out), 0);
+        assert_eq!(
+            m.flow_field(&big, &big, W as u16, H as u16, 4, 4, &mut out),
+            0
+        );
     }
 }

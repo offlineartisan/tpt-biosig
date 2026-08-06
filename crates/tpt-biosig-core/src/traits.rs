@@ -20,7 +20,11 @@ pub trait ImuSensor {
 /// A bioelectrical impedance analog front end (e.g. AD5940).
 pub trait ImpedanceAfe {
     type Error;
-    async fn measure(&mut self, freq: f32, pair: (u8, u8)) -> Result<ImpedanceMeasurement, Self::Error>;
+    async fn measure(
+        &mut self,
+        freq: f32,
+        pair: (u8, u8),
+    ) -> Result<ImpedanceMeasurement, Self::Error>;
 }
 
 /// An ultrasound analog front end producing I/Q frames.

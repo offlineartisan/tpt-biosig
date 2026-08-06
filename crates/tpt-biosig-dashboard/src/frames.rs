@@ -191,7 +191,10 @@ impl fmt::Display for FrameError {
         match self {
             FrameError::Store(e) => write!(f, "{e}"),
             FrameError::OutOfRange { index, available } => {
-                write!(f, "frame index {index} out of range (available: {available})")
+                write!(
+                    f,
+                    "frame index {index} out of range (available: {available})"
+                )
             }
             FrameError::NoData(k) => write!(f, "no {k} data in session"),
         }
@@ -281,10 +284,7 @@ fn vein_mask(values: &[f32]) -> Vec<u8> {
     let (min, max) = min_max(values);
     let mean = values.iter().sum::<f32>() / values.len() as f32;
     let threshold = mean - (max - min) * 0.25;
-    values
-        .iter()
-        .map(|v| u8::from(*v <= threshold))
-        .collect()
+    values.iter().map(|v| u8::from(*v <= threshold)).collect()
 }
 
 fn bmode_frame(

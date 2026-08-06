@@ -179,7 +179,11 @@ impl EcgProcessor {
         if self.integ_idx == 0 {
             self.integ_filled = true;
         }
-        let count = if self.integ_filled { win } else { self.integ_idx };
+        let count = if self.integ_filled {
+            win
+        } else {
+            self.integ_idx
+        };
         if count == 0 {
             0.0
         } else {
@@ -292,6 +296,10 @@ mod tests {
             ecg.update(x);
         }
         let h = ecg.hrv();
-        assert!(h.mean_rr_s > 0.9 && h.mean_rr_s < 1.1, "mean RR: {}", h.mean_rr_s);
+        assert!(
+            h.mean_rr_s > 0.9 && h.mean_rr_s < 1.1,
+            "mean RR: {}",
+            h.mean_rr_s
+        );
     }
 }

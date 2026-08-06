@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
+
+jobs:
+  host-build-and-test:
+    name: Host build, test, fmt, clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Build (workspace)
+        run: cargo build --workspace --verbose
+
+      - name: Test (workspace, exclude HAL — no hardware)
+        run: cargo test --workspace --exclude tpt-biosig-hal --verbose
+
+      - name: Clippy (workspace)
+        # `-D warnings` enforces a warning-free tree. A curated set of *style*
+        # lints (not correctness lints) is allowed because the firmware crates
+        # intentionally use from-scratch, const-generic patterns that trigger
+        # them; correctness lints remain denied.
+        run: cargo clippy --workspace -- -D warnings \
+          -A clippy::assign_op_pattern \
+          -A clippy::byte_char_slices \
+          -A clippy::derivable_impls \
+          -A clippy::double_must_use \
+          -A clippy::excessive_precision \
+          -A clippy::if_same_then_else \
+          -A clippy::large_enum_variant \
+          -A clippy::manual_clamp \
+          -A clippy::manual_is_multiple_of \
+          -A clippy::manual_memcpy \
+          -A clippy::manual_range_contains \
+          -A clippy::needless_range_loop \
+          -A clippy::neg_cmp_op_on_partial_ord \
+          -A clippy::new_without_default \
+          -A clippy::result_unit_err \
+          -A clippy::too_many_arguments \
+          -A clippy::unnecessary_map_or \
+          -A clippy::approx_constant
+
+  no-std-check:
+    name: no_std build check (firmware crates)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain + thumb proxy target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: thumbv7em-none-eabi
+      - name: Check firmware crates compile as no_std
+        run: |
+          for crate in core math dsp hal optical impedance bioelectric acoustic vision fusion link; do
+            cargo check -p tpt-biosig-$crate --target thumbv7em-none-eabi
+          done

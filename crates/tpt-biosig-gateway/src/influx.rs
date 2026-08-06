@@ -290,10 +290,7 @@ impl MemorySink {
 
     /// Snapshot of captured lines.
     pub fn lines(&self) -> Vec<String> {
-        self.lines
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
+        self.lines.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 }
 
@@ -503,7 +500,8 @@ mod tests {
             height: 4,
         });
         assert!(to_line_protocol(&img, "d", 1).is_none());
-        let line = imaging_reference_line(&img, "d", 1_000, Path::new("blobs/d/nir-0.postcard"), 42);
+        let line =
+            imaging_reference_line(&img, "d", 1_000, Path::new("blobs/d/nir-0.postcard"), 42);
         assert!(line.starts_with("imaging,device=d,modality=nir "));
         assert!(line.contains("size_bytes=42i"));
         assert!(line.contains("width=4i"));

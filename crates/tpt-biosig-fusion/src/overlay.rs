@@ -421,7 +421,9 @@ mod tests {
         let data = ramp16();
         let f = PlanarField::new(4, 4, 1.0, CoordinateTransformer::IDENTITY, &data).unwrap();
         // Pixel (2, 1) holds 1 * 4 + 2 = 6 at local/world (2, 1, 0).
-        let v = f.sample_world(&SpatialCoordinate::new(2.0, 1.0, 0.0)).unwrap();
+        let v = f
+            .sample_world(&SpatialCoordinate::new(2.0, 1.0, 0.0))
+            .unwrap();
         assert!(abs(v - 6.0) < 1e-4, "v = {}", v);
     }
 
@@ -429,7 +431,9 @@ mod tests {
     fn planar_field_interpolates_and_bounds_check() {
         let data = ramp16();
         let f = PlanarField::new(4, 4, 1.0, CoordinateTransformer::IDENTITY, &data).unwrap();
-        let mid = f.sample_world(&SpatialCoordinate::new(0.5, 0.0, 0.0)).unwrap();
+        let mid = f
+            .sample_world(&SpatialCoordinate::new(0.5, 0.0, 0.0))
+            .unwrap();
         assert!(abs(mid - 0.5) < 1e-4, "mid = {}", mid);
         // Off the plane's slab.
         assert!(f
@@ -478,7 +482,9 @@ mod tests {
         let map = map4x4(0.5);
         let f = ConductivityField::new(&map, 1.0, CoordinateTransformer::IDENTITY).unwrap();
         // Cell (2, 1) holds 6 * 0.5 = 3.0.
-        let v = f.sample_world(&SpatialCoordinate::new(2.0, 1.0, 0.0)).unwrap();
+        let v = f
+            .sample_world(&SpatialCoordinate::new(2.0, 1.0, 0.0))
+            .unwrap();
         assert!(abs(v - 3.0) < 1e-4, "v = {}", v);
         assert!(abs(map.mean() - 3.75) < 1e-4);
     }
@@ -535,7 +541,12 @@ mod tests {
         assert_eq!(s.coverage(), 2);
         assert_eq!(s.composition, None);
         // The tuple form substitutes zero.
-        assert_eq!(overlay.sample_world(&SpatialCoordinate::new(2.0, 1.0, 0.0)).1, 0.0);
+        assert_eq!(
+            overlay
+                .sample_world(&SpatialCoordinate::new(2.0, 1.0, 0.0))
+                .1,
+            0.0
+        );
     }
 
     #[test]

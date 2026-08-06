@@ -438,8 +438,7 @@ async fn websocket_streams_live_packets() {
     let event: Value = serde_json::from_str(&text).expect("json event");
     assert_eq!(event["session_id"], "demo");
     assert_eq!(event["modality"], "ppg");
-    let packet: BiometricPacket =
-        serde_json::from_value(event["packet"].clone()).expect("packet");
+    let packet: BiometricPacket = serde_json::from_value(event["packet"].clone()).expect("packet");
     assert_eq!(packet, pushed);
 
     // 2. A postcard frame sent by the client is stored and echoed back.
@@ -457,8 +456,7 @@ async fn websocket_streams_live_packets() {
         .expect("stream closed")
         .expect("ws error");
     let event: Value = serde_json::from_str(&msg.into_text().expect("text")).expect("json");
-    let packet: BiometricPacket =
-        serde_json::from_value(event["packet"].clone()).expect("packet");
+    let packet: BiometricPacket = serde_json::from_value(event["packet"].clone()).expect("packet");
     assert_eq!(packet, uplink);
 
     // The uplink packet was persisted in the session.

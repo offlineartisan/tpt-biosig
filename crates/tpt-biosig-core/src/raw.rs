@@ -85,7 +85,15 @@ pub enum BiometricPacket {
 }
 
 impl ImuVector {
-    pub const fn new(ax: f32, ay: f32, az: f32, gx: f32, gy: f32, gz: f32, timestamp_us: u64) -> Self {
+    pub const fn new(
+        ax: f32,
+        ay: f32,
+        az: f32,
+        gx: f32,
+        gy: f32,
+        gz: f32,
+        timestamp_us: u64,
+    ) -> Self {
         Self {
             ax,
             ay,
@@ -97,3 +105,73 @@ impl ImuVector {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::math::Complex32;
+
+    fn rt(packet: &BiometricPacket) {
+        let bytes = postcard::to_allocvec(packet).expect("serialize");
+        let back: BiometricPacket = postcard::from_bytes(&bytes).expect("deserialize");
+        assert_eq!(packet, &back);
+    }
+
+    #[test]
+    fn ppg_roundtrip() {
+        rt(&BiometricPacket::Ppg(PpgRawSample::new(123, 456, 99)));
+    }
+
+    #[test]
+    fn imu_roundtrip() {
+        rt(&BiometricPacket::Imu(ImuVector::new(
+            0.1, -0.2, 0.3, 1.4, -1.5, 1.6, 77,
+        )));
+    }
+
+    #[test]
+    fn pupil_roundtrip() {
+        rt(&BiometricPacket::Pupil(PupilMetrics {
+            centroid_x: 12.5,
+            centroid_y: 34.5,
+            radius: 4.0,
+            timestamp_us: 5,
+        }));
+    }
+
+    #[test]
+    fn impedance_roundtrip() {
+        rt(&BiometricPacket::Impedance(ImpedanceMeasurement {
+            freq_hz: 50_000.0,
+            magnitude: 512.25,
+            phase_deg: -12.5,
+            electrode_pair: (3, 11),
+        }));
+    }
+
+    #[test]
+    fn ultrasound_roundtrip() {
+        let mut iq = heapless::Vec::new();
+        for i in 0..5 {
+            let _ = iq.push(Complex32::new(i as f32, (i * 2) as f32));
+        }
+        rt(&BiometricPacket::Ultrasound(UltrasoundFrame {
+            iq_data: iq,
+            timestamp_us: 7,
+        }));
+    }
+
+    #[test]
+    fn nir_roundtrip() {
+        let mut px = heapless::Vec::new();
+        for i in 0..10u8 {
+            let _ = px.push(i * 25);
+        }
+        rt(&BiometricPacket::Nir(NirImage {
+            pixels: px,
+            width: 5,
+            height: 2,
+        }));
+    }
+}
+

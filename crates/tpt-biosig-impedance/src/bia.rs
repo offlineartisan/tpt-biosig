@@ -87,7 +87,11 @@ impl MultiFrequencySweep {
     /// Build a sweep directly from parallel frequency / magnitude / phase arrays.
     pub fn from_arrays(freqs: &[f32], mag: &[f32], phase_deg: &[f32]) -> Self {
         let mut s = Self::new();
-        let n = freqs.len().min(mag.len()).min(phase_deg.len()).min(MAX_FREQS);
+        let n = freqs
+            .len()
+            .min(mag.len())
+            .min(phase_deg.len())
+            .min(MAX_FREQS);
         for i in 0..n {
             s.push(BiaSample {
                 freq_hz: freqs[i],
@@ -290,9 +294,7 @@ impl BiaAnalyzer {
             let mat = Matrix::<f32, 4, 4>::new(jtj);
             let (lu_m, piv) = lu(&mat);
             let delta = lu_solve(&lu_m, &piv, &Vector::<f32, 4>::new(jtr));
-            let step = [
-                delta.data[0], delta.data[1], delta.data[2], delta.data[3],
-            ];
+            let step = [delta.data[0], delta.data[1], delta.data[2], delta.data[3]];
 
             // Backtracking line search: keep the best step, never a worse one.
             let mut scale = 1.0f32;
@@ -431,7 +433,18 @@ mod tests {
             fc: 48_000.0,
             alpha: 0.62,
         };
-        let sweep = synthetic_sweep(truth, &[5.0, 5_000.0, 50_000.0, 200_000.0, 500_000.0, 1_000_000.0, 5_000_000.0]);
+        let sweep = synthetic_sweep(
+            truth,
+            &[
+                5.0,
+                5_000.0,
+                50_000.0,
+                200_000.0,
+                500_000.0,
+                1_000_000.0,
+                5_000_000.0,
+            ],
+        );
         let analyzer = BiaAnalyzer::new();
         let fit = analyzer.fit(&sweep);
         assert!(

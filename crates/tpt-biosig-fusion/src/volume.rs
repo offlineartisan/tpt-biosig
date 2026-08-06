@@ -184,7 +184,11 @@ impl<const NV: usize> VolumetricReconstructor<NV> {
     /// A non-positive `voxel_size_mm` is clamped to 1 mm.
     pub fn new(voxel_size_mm: f32) -> Self {
         Self {
-            voxel_size_mm: if voxel_size_mm > 0.0 { voxel_size_mm } else { 1.0 },
+            voxel_size_mm: if voxel_size_mm > 0.0 {
+                voxel_size_mm
+            } else {
+                1.0
+            },
             origin_index: [0; 3],
             dims: [0; 3],
             values: [0.0; NV],
@@ -284,11 +288,7 @@ impl<const NV: usize> VolumetricReconstructor<NV> {
     /// * [`FusionError::DimensionMismatch`] if `samples` has the wrong length.
     /// * [`FusionError::CapacityExceeded`] if the grown grid needs more than
     ///   `NV` voxels or exceeds `u16` in any dimension.
-    pub fn add_slice(
-        &mut self,
-        geom: &SliceGeometry,
-        samples: &[f32],
-    ) -> Result<(), FusionError> {
+    pub fn add_slice(&mut self, geom: &SliceGeometry, samples: &[f32]) -> Result<(), FusionError> {
         if samples.len() != geom.sample_count() {
             return Err(FusionError::DimensionMismatch);
         }
@@ -419,12 +419,7 @@ impl<const NV: usize> VolumetricReconstructor<NV> {
     /// Linear buffer index of a world point, if inside the grid.
     fn linear_index_of(&self, p: &SpatialCoordinate) -> Option<usize> {
         let (i, j, k) = self.voxel_of(p)?;
-        Some(Self::linear(
-            self.dims,
-            i as usize,
-            j as usize,
-            k as usize,
-        ))
+        Some(Self::linear(self.dims, i as usize, j as usize, k as usize))
     }
 
     /// Mean value accumulated in voxel `(i, j, k)`.

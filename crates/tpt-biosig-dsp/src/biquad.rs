@@ -35,7 +35,9 @@ impl Biquad {
 
     /// Process one sample.
     pub fn process(&mut self, x: f32) -> f32 {
-        let y = self.b0 * x + self.b1 * self.x1 + self.b2 * self.x2 - self.a1 * self.y1 - self.a2 * self.y2;
+        let y = self.b0 * x + self.b1 * self.x1 + self.b2 * self.x2
+            - self.a1 * self.y1
+            - self.a2 * self.y2;
         self.x2 = self.x1;
         self.x1 = x;
         self.y2 = self.y1;
@@ -88,7 +90,9 @@ pub struct LowpassFilter {
 
 impl LowpassFilter {
     pub fn new(fs: f32, cutoff_hz: f32, q: f32) -> Self {
-        Self { bq: rbj(cutoff_hz, q, fs, 0) }
+        Self {
+            bq: rbj(cutoff_hz, q, fs, 0),
+        }
     }
     pub fn process(&mut self, x: f32) -> f32 {
         self.bq.process(x)
@@ -106,7 +110,9 @@ pub struct HighpassFilter {
 
 impl HighpassFilter {
     pub fn new(fs: f32, cutoff_hz: f32, q: f32) -> Self {
-        Self { bq: rbj(cutoff_hz, q, fs, 1) }
+        Self {
+            bq: rbj(cutoff_hz, q, fs, 1),
+        }
     }
     pub fn process(&mut self, x: f32) -> f32 {
         self.bq.process(x)
@@ -175,7 +181,11 @@ mod tests {
         for &x in &sig {
             last = lp.process(x);
         }
-        assert!(last.abs() < 0.2, "high freq should be attenuated, got {}", last);
+        assert!(
+            last.abs() < 0.2,
+            "high freq should be attenuated, got {}",
+            last
+        );
     }
 
     #[test]
@@ -187,6 +197,10 @@ mod tests {
             let y = bp.process(x);
             amp = amp.max(y.abs());
         }
-        assert!(amp < 0.3, "1 Hz should be rejected by 5 Hz bandpass, got {}", amp);
+        assert!(
+            amp < 0.3,
+            "1 Hz should be rejected by 5 Hz bandpass, got {}",
+            amp
+        );
     }
 }

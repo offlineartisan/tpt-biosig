@@ -252,10 +252,10 @@ pub fn spectral_doppler(iq: &[Complex32], prf_hz: f32, out_power: &mut [f32]) ->
     let denom = (n as f32) - 1.0;
     for m in 0..n {
         let w = 0.5 * (1.0 - cos(TWO_PI * (m as f32) / denom));
-        // The workspace FFT uses the e^{+j} kernel, so conjugating the input
-        // yields the conjugate of the conventional DFT — identical magnitudes
-        // with the conventional (positive = towards probe) bin ordering.
-        buf[m] = iq[m].conjugate() * w;
+        // The workspace FFT uses the standard e^{-j} (forward DFT) kernel, so a
+        // reflector moving towards the probe (positive slow-time phase ramp)
+        // lands at a positive-frequency bin — no input conjugation required.
+        buf[m] = iq[m] * w;
     }
     fft(&mut buf[..n]);
 
@@ -346,7 +346,10 @@ mod tests {
         // 40x stationary clutter buries a 0.25 m/s flow signal.
         let iq = moving_reflector::<32>(0.25, Complex32::new(40.0, 0.0));
         let raw = velocity_from_iq(&iq, &cfg());
-        assert!(raw.abs() < 0.05, "clutter should bias the raw estimate: {raw}");
+        assert!(
+            raw.abs() < 0.05,
+            "clutter should bias the raw estimate: {raw}"
+        );
 
         let mut filtered = [Complex32::ZERO; 32];
         let mean = remove_clutter_mean(&iq, &mut filtered);
@@ -373,7 +376,10 @@ mod tests {
         let flow = moving_reflector::<64>(0.40, Complex32::ZERO);
         assert_eq!(wf.filter_ensemble(&flow, &mut out), 64);
         let passed: f32 = out[32..].iter().map(|x| x.magnitude()).sum::<f32>() / 32.0;
-        assert!(passed > 0.3, "flow should pass the wall filter, got {passed}");
+        assert!(
+            passed > 0.3,
+            "flow should pass the wall filter, got {passed}"
+        );
     }
 
     #[test]
@@ -382,7 +388,10 @@ mod tests {
         let (v, power, width) = color_flow_estimate(&iq, &cfg());
         assert!((v + 0.15).abs() < 0.02, "velocity {v}");
         assert!(power > 10.0, "power {power}");
-        assert!(width < 0.1, "coherent flow should be narrow-band, got {width}");
+        assert!(
+            width < 0.1,
+            "coherent flow should be narrow-band, got {width}"
+        );
     }
 
     #[test]

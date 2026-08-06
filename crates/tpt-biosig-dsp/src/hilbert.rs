@@ -56,7 +56,13 @@ mod tests {
         // For an exact-bin sinusoid, the Hilbert transform is -cos (90 deg shift).
         for i in 0..n {
             let expected = -math::scalar::cos(math::scalar::TWO_PI * i as f32 / n as f32);
-            assert!((imag[i] - expected).abs() < 1e-2, "i={} got {} expected {}", i, imag[i], expected);
+            assert!(
+                (imag[i] - expected).abs() < 1e-2,
+                "i={} got {} expected {}",
+                i,
+                imag[i],
+                expected
+            );
         }
     }
 }

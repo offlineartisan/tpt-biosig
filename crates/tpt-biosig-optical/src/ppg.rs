@@ -1,9 +1,9 @@
 //! Photoplethysmography processing: BPM from peak intervals, SpO2 from the
 //! Red/IR AC-DC ratio.
 
-use dsp::BandpassFilter;
 use dsp::moving_average::MovingAverage;
 use dsp::peak::PeakDetector;
+use dsp::BandpassFilter;
 use math::scalar::sqrt;
 
 /// PPG processor operating on simultaneous Red + IR channels.
@@ -85,8 +85,10 @@ impl PpgProcessor {
         let mut sum = 0u32;
         let mut count = 0u32;
         for i in 1..n {
-            let a = self.peak_times[(self.peak_idx + self.peak_times.len() - i) % self.peak_times.len()];
-            let b = self.peak_times[(self.peak_idx + self.peak_times.len() - i - 1) % self.peak_times.len()];
+            let a = self.peak_times
+                [(self.peak_idx + self.peak_times.len() - i) % self.peak_times.len()];
+            let b = self.peak_times
+                [(self.peak_idx + self.peak_times.len() - i - 1) % self.peak_times.len()];
             let diff = a.wrapping_sub(b);
             // Only valid when ordering preserved (peak_idx points just past last).
             if diff != 0 && diff < (self.fs as u32 * 5) {
@@ -129,7 +131,11 @@ impl PpgProcessor {
     }
 
     pub fn reset(&mut self) {
-        *self = Self::new(self.fs, self.threshold, self.refractory_samples as f32 / self.fs * 1000.0);
+        *self = Self::new(
+            self.fs,
+            self.threshold,
+            self.refractory_samples as f32 / self.fs * 1000.0,
+        );
     }
 }
 

@@ -355,7 +355,10 @@ mod tests {
 
     #[test]
     fn characteristic_mapping() {
-        assert_eq!(modality_for_characteristic(gatt::PPG_CHAR_UUID), Some("ppg"));
+        assert_eq!(
+            modality_for_characteristic(gatt::PPG_CHAR_UUID),
+            Some("ppg")
+        );
         assert_eq!(modality_for_characteristic(0x0000), None);
         assert_eq!(SUBSCRIBED_CHARACTERISTICS.len(), 5);
     }

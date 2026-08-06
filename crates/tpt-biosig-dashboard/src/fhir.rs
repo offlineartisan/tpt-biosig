@@ -69,7 +69,10 @@ pub fn packet_to_resources(p: &BiometricPacket, subject: &str) -> Vec<Value> {
             vec![observation_to_json(&impedance_to_observation(m), subject)]
         }
         BiometricPacket::Ultrasound(f) => {
-            vec![imaging_study_to_json(&ultrasound_to_imaging_study(f), subject)]
+            vec![imaging_study_to_json(
+                &ultrasound_to_imaging_study(f),
+                subject,
+            )]
         }
         // IMU / pupil / NIR are not mapped to FHIR resources yet; they are
         // exported through the raw packet endpoints instead.

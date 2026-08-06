@@ -40,6 +40,10 @@ mod tests {
             let x = 2.0 * math::scalar::sin(i as f32 * 0.2);
             env = e.process(x);
         }
-        assert!(env > 1.2 && env < 2.2, "envelope should track ~2.0, got {}", env);
+        assert!(
+            env > 1.2 && env < 2.2,
+            "envelope should track ~2.0, got {}",
+            env
+        );
     }
 }

@@ -68,8 +68,8 @@ struct Cli {
 fn main() -> ExitCode {
     let cli = Cli::parse();
 
-    let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new(cli.log_level.clone()));
+    let filter =
+        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(cli.log_level.clone()));
     tracing_subscriber::fmt().with_env_filter(filter).init();
 
     let mut cfg = match GatewayConfig::load_optional(cli.config.as_deref()) {

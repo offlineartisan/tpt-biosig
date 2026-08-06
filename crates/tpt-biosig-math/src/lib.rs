@@ -6,6 +6,7 @@
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
+#![allow(clippy::approx_constant, clippy::excessive_precision)]
 
 #[cfg(test)]
 extern crate std;

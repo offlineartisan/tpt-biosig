@@ -1,7 +1,7 @@
 //! Window functions for spectral analysis (fixed-size array output).
 
-use math::scalar::PI;
 use math::scalar::cos;
+use math::scalar::PI;
 
 /// Fill `out` with a Hann window.
 pub fn hann<const N: usize>(out: &mut [f32; N]) {

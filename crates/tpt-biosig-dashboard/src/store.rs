@@ -14,9 +14,7 @@ use std::sync::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
 use tpt_biosig_core::raw::BiometricPacket;
 
-use crate::storage::{
-    modality_name, InMemoryBackend, StorageBackend, StorageError, MODALITIES,
-};
+use crate::storage::{modality_name, InMemoryBackend, StorageBackend, StorageError, MODALITIES};
 
 /// Errors returned by a [`SessionStore`].
 #[derive(Debug)]
@@ -130,9 +128,7 @@ impl PacketQuery {
     /// `true` if `modality` is one of [`MODALITIES`].
     #[must_use]
     pub fn is_known_modality(modality: &str) -> bool {
-        MODALITIES
-            .iter()
-            .any(|m| m.eq_ignore_ascii_case(modality))
+        MODALITIES.iter().any(|m| m.eq_ignore_ascii_case(modality))
     }
 }
 
@@ -142,8 +138,12 @@ pub trait SessionStore: Send + Sync {
     ///
     /// # Errors
     /// [`StoreError::DuplicateSession`] or a backend failure.
-    fn create_session(&self, id: &str, label: &str, subject: &str)
-        -> Result<SessionMeta, StoreError>;
+    fn create_session(
+        &self,
+        id: &str,
+        label: &str,
+        subject: &str,
+    ) -> Result<SessionMeta, StoreError>;
 
     /// List all known sessions, oldest first.
     ///
@@ -173,8 +173,11 @@ pub trait SessionStore: Send + Sync {
     ///
     /// # Errors
     /// [`StoreError::UnknownSession`] or a backend query failure.
-    fn query_packets(&self, id: &str, query: &PacketQuery)
-        -> Result<Vec<BiometricPacket>, StoreError>;
+    fn query_packets(
+        &self,
+        id: &str,
+        query: &PacketQuery,
+    ) -> Result<Vec<BiometricPacket>, StoreError>;
 
     /// Name of the active storage backend (for `/api/health`).
     fn backend_name(&self) -> &'static str;
@@ -298,7 +301,11 @@ impl SessionStore for BackendSessionStore {
             let meta = cell.lock().map_err(|_| StoreError::Poisoned)?;
             out.push(meta.clone());
         }
-        out.sort_by(|a, b| a.created_us.cmp(&b.created_us).then_with(|| a.id.cmp(&b.id)));
+        out.sort_by(|a, b| {
+            a.created_us
+                .cmp(&b.created_us)
+                .then_with(|| a.id.cmp(&b.id))
+        });
         Ok(out)
     }
 
@@ -485,8 +492,17 @@ mod tests {
         store
             .append_packet("s1", &BiometricPacket::Ppg(PpgRawSample::new(1, 2, 10)))
             .expect("append");
-        assert_eq!(store.query_packets("s1", &PacketQuery::all()).expect("q").len(), 1);
-        assert!(store.query_packets("s2", &PacketQuery::all()).expect("q").is_empty());
+        assert_eq!(
+            store
+                .query_packets("s1", &PacketQuery::all())
+                .expect("q")
+                .len(),
+            1
+        );
+        assert!(store
+            .query_packets("s2", &PacketQuery::all())
+            .expect("q")
+            .is_empty());
     }
 
     #[test]
@@ -511,7 +527,10 @@ mod tests {
         store.create_session("s1", "one", "subj").expect("create");
         for i in 0..10u64 {
             store
-                .append_packet("s1", &BiometricPacket::Ppg(PpgRawSample::new(1, 2, i * 100)))
+                .append_packet(
+                    "s1",
+                    &BiometricPacket::Ppg(PpgRawSample::new(1, 2, i * 100)),
+                )
                 .expect("append");
         }
         let q = PacketQuery::all().with_modality("ppg").with_range(300, 600);

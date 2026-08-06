@@ -343,8 +343,8 @@ mod tests {
     fn alignment_round_trips_to_local() {
         let a = aligner();
         assert_eq!(a.to_modality(a.align(3_000, US), US), 3_000);
-        let drifty = TemporalAligner::ideal()
-            .with_clock(US, ClockModel::with_offset_and_drift(-250, 120.0));
+        let drifty =
+            TemporalAligner::ideal().with_clock(US, ClockModel::with_offset_and_drift(-250, 120.0));
         for ts in [0u64, 1_000, 250_000, 4_000_000] {
             let common = drifty.align(ts, US);
             assert_eq!(drifty.to_modality(common, US), ts as i64, "ts {}", ts);

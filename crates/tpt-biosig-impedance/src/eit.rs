@@ -255,12 +255,7 @@ impl EitReconstructor {
 
     /// NOSER (adjacent-currents) regularised one-step inverse:
     /// `(SᵀS + λ·diag(SᵀS))⁻¹ Sᵀ Δv`.
-    pub fn noser(
-        &self,
-        meas: &[f32; N_MEASUREMENTS],
-        lambda: f32,
-        out: &mut [f32; N_CELLS],
-    ) {
+    pub fn noser(&self, meas: &[f32; N_MEASUREMENTS], lambda: f32, out: &mut [f32; N_CELLS]) {
         let dv = self.delta(meas);
         let mut a = [[0.0f32; N_CELLS]; N_CELLS];
         let mut b = [0.0f32; N_CELLS];
@@ -380,7 +375,10 @@ mod tests {
     #[test]
     fn rotate_cell_period_four() {
         for c in 0..N_CELLS {
-            assert_eq!(rotate_cell(rotate_cell(rotate_cell(rotate_cell(c, 1), 1), 1), 1), c);
+            assert_eq!(
+                rotate_cell(rotate_cell(rotate_cell(rotate_cell(c, 1), 1), 1), 1),
+                c
+            );
         }
     }
 
@@ -425,7 +423,12 @@ mod tests {
         let (tr, tc) = (target / GRID_W, target % GRID_W);
         let (mr, mc) = (max_c / GRID_W, max_c % GRID_W);
         let dist = ((tr as isize - mr as isize).abs() + (tc as isize - mc as isize).abs()) as usize;
-        assert!(dist <= 2, "back-projection peak {} too far from {}", max_c, target);
+        assert!(
+            dist <= 2,
+            "back-projection peak {} too far from {}",
+            max_c,
+            target
+        );
     }
 
     #[test]

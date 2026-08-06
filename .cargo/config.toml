@@ -1,0 +1,21 @@
+# Cargo configuration for cross-compilation to the two ESP32 targets used by the
+# firmware crates (`tpt-biosig-hal` and, when built for-device, the no_std domain
+# crates). Host (`cargo check --target <host>`) and the `xtensa`/`riscv` targets
+# below require the corresponding Rust toolchains to be installed via
+# `rustup target add` / `espup`.
+#
+# These are proxy-friendly defaults; the real ESP builds use the Espressif
+# `esp` toolchain. The `thumbv7em-none-eabi` target is used by the CI `no_std`
+# build check.
+
+[target.thumbv7em-none-eabi]
+# Runner is irrelevant for a no_std library check; kept for documentation.
+rustflags = ["-C", "link-arg=-Tlink.x"]
+
+[target.xtensa-esp32s3-none-elf]
+rustflags = ["-C", "target-feature=+esp32s3"]
+
+[target.riscv32imac-unknown-none-elf]
+rustflags = []
+
+# Default profile flags are defined in the workspace root Cargo.toml.

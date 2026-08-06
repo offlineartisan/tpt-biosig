@@ -62,7 +62,10 @@ fn digit_reverse_base4(buf: &mut [Complex32]) {
 /// In-place iterative radix-2 FFT (size must be a power of two).
 pub fn fft_radix2(buf: &mut [Complex32]) {
     let n = buf.len();
-    assert!(n.is_power_of_two() && n >= 2, "radix-2 size must be power of two");
+    assert!(
+        n.is_power_of_two() && n >= 2,
+        "radix-2 size must be power of two"
+    );
     bit_reverse(buf);
     let mut len = 2;
     while len <= n {
@@ -71,7 +74,7 @@ pub fn fft_radix2(buf: &mut [Complex32]) {
         let mut k = 0;
         while k < half {
             let ang = step * (k as f32);
-            let w = Complex32::new(cos(ang), sin(ang));
+            let w = Complex32::new(cos(ang), -sin(ang));
             let mut i = 0;
             while i < n {
                 let u = buf[i + k];
@@ -89,7 +92,10 @@ pub fn fft_radix2(buf: &mut [Complex32]) {
 /// In-place iterative radix-4 FFT (size must be a power of four).
 pub fn fft_radix4(buf: &mut [Complex32]) {
     let n = buf.len();
-    assert!(is_power_of_4(n) && n >= 4, "radix-4 size must be power of four");
+    assert!(
+        is_power_of_4(n) && n >= 4,
+        "radix-4 size must be power of four"
+    );
     digit_reverse_base4(buf);
     let mut len = 4;
     while len <= n {
@@ -156,7 +162,10 @@ pub fn ifft(buf: &mut [Complex32]) {
 /// have length `input.len() / 2`.
 pub fn real_fft(input: &[f32], out: &mut [Complex32], scratch: &mut [Complex32]) {
     let n = input.len();
-    assert!(n.is_power_of_two() && n >= 4, "real fft size must be power of two >= 4");
+    assert!(
+        n.is_power_of_two() && n >= 4,
+        "real fft size must be power of two >= 4"
+    );
     let h = n / 2;
     assert_eq!(out.len(), h);
     assert_eq!(scratch.len(), h);
@@ -170,7 +179,7 @@ pub fn real_fft(input: &[f32], out: &mut [Complex32], scratch: &mut [Complex32])
         // Z*[-m mod h] = conj(Z[(h - m) % h]); the FFT uses the +i twiddle
         // convention, so the twiddle here is e^{+2πi m/n}.
         let zc = scratch[(h - m) % h].conjugate();
-        let w = Complex32::from_polar(1.0, TWO_PI * (m as f32) / (n as f32));
+        let w = Complex32::from_polar(1.0, -TWO_PI * (m as f32) / (n as f32));
         let sum = zm + zc;
         let diff = zm - zc;
         out[m] = Complex32::new(0.5, 0.0) * (sum - ii * (w * diff));
@@ -183,8 +192,7 @@ mod tests {
 
     fn approx_eq(a: &[Complex32], b: &[Complex32], tol: f32) -> bool {
         a.len() == b.len()
-            && a
-                .iter()
+            && a.iter()
                 .zip(b)
                 .all(|(x, y)| (x.re - y.re).abs() < tol && (x.im - y.im).abs() < tol)
     }
@@ -192,7 +200,9 @@ mod tests {
     #[test]
     fn radix2_roundtrip() {
         let n = 8;
-        let orig: Vec<Complex32> = (0..n).map(|i| Complex32::new((i as f32).sin(), 0.0)).collect();
+        let orig: Vec<Complex32> = (0..n)
+            .map(|i| Complex32::new((i as f32).sin(), 0.0))
+            .collect();
         let mut buf = orig.clone();
         fft(&mut buf);
         ifft(&mut buf);

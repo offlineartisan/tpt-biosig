@@ -49,7 +49,11 @@ pub fn lu<const N: usize>(a: &Matrix<f32, N, N>) -> (Matrix<f32, N, N>, [usize; 
 }
 
 /// Solve `A x = b` given an LU decomposition.
-pub fn lu_solve<const N: usize>(lu: &Matrix<f32, N, N>, piv: &[usize; N], b: &Vector<f32, N>) -> Vector<f32, N> {
+pub fn lu_solve<const N: usize>(
+    lu: &Matrix<f32, N, N>,
+    piv: &[usize; N],
+    b: &Vector<f32, N>,
+) -> Vector<f32, N> {
     let mut x = Vector::<f32, N>::zeros();
     let mut y = Vector::<f32, N>::zeros();
     // Forward substitution (Ly = Pb).
@@ -86,7 +90,11 @@ pub fn qr<const N: usize>(a: &Matrix<f32, N, N>) -> (Matrix<f32, N, N>, Matrix<f
         }
         let norm = v.norm();
         r.data[j][j] = norm;
-        let col = if norm > 1e-12 { v * (1.0 / norm) } else { Vector::zeros() };
+        let col = if norm > 1e-12 {
+            v * (1.0 / norm)
+        } else {
+            Vector::zeros()
+        };
         for i in 0..N {
             q.data[i][j] = col.data[i];
         }
@@ -175,7 +183,9 @@ fn jacobi_eig<const N: usize>(mut a: Matrix<f32, N, N>) -> (Vector<f32, N>, Matr
 ///
 /// Returns `(U, s, V)` where `s` holds the singular values on its diagonal
 /// (exposed as a [`Vector`]) and `V` is the right singular matrix.
-pub fn svd<const N: usize>(a: &Matrix<f32, N, N>) -> (Matrix<f32, N, N>, Vector<f32, N>, Matrix<f32, N, N>) {
+pub fn svd<const N: usize>(
+    a: &Matrix<f32, N, N>,
+) -> (Matrix<f32, N, N>, Vector<f32, N>, Matrix<f32, N, N>) {
     let at = a.transpose();
     let m = at * *a; // A^T A, symmetric
     let (eig, v) = jacobi_eig(m);
@@ -234,7 +244,12 @@ mod tests {
         let prod = q * r;
         for i in 0..3 {
             for j in 0..3 {
-                assert!((prod.data[i][j] - a.data[i][j]).abs() < 1e-4, "mismatch {} {}", i, j);
+                assert!(
+                    (prod.data[i][j] - a.data[i][j]).abs() < 1e-4,
+                    "mismatch {} {}",
+                    i,
+                    j
+                );
             }
         }
         // Q is orthonormal.
@@ -258,7 +273,12 @@ mod tests {
         let recon = us * v.transpose();
         for i in 0..3 {
             for j in 0..3 {
-                assert!((recon.data[i][j] - a.data[i][j]).abs() < 2e-3, "svd mismatch {} {}", i, j);
+                assert!(
+                    (recon.data[i][j] - a.data[i][j]).abs() < 2e-3,
+                    "svd mismatch {} {}",
+                    i,
+                    j
+                );
             }
         }
     }

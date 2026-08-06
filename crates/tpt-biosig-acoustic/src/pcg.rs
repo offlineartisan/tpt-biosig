@@ -682,7 +682,10 @@ mod tests {
         assert_eq!(det.classify_block(&block), LungSoundClass::Wheeze);
         let (rms, crest, zcr) = det.last_features();
         assert!(rms > 0.5, "rms {rms}");
-        assert!(crest < 2.0, "a tone should have a low crest factor: {crest}");
+        assert!(
+            crest < 2.0,
+            "a tone should have a low crest factor: {crest}"
+        );
         assert!(zcr > 0.3, "zcr {zcr}");
     }
 

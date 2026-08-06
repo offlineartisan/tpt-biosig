@@ -104,7 +104,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     if cli.seed {
         match seed_demo_session(state.store.as_ref(), "demo", 256) {
-            Ok(meta) => tracing::info!(session = %meta.id, packets = meta.packet_count, "seeded demo session"),
+            Ok(meta) => {
+                tracing::info!(session = %meta.id, packets = meta.packet_count, "seeded demo session")
+            }
             Err(e) => tracing::warn!(error = %e, "demo seed failed"),
         }
     }

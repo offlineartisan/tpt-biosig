@@ -93,8 +93,11 @@ pub trait StorageBackend: Send {
     ///
     /// # Errors
     /// [`StorageError::Write`] or [`StorageError::Codec`].
-    fn write_packet(&mut self, device_id: &str, packet: &BiometricPacket)
-        -> Result<(), StorageError>;
+    fn write_packet(
+        &mut self,
+        device_id: &str,
+        packet: &BiometricPacket,
+    ) -> Result<(), StorageError>;
 
     /// Return packets whose timestamp falls in `[from_us, to_us]`, optionally
     /// restricted to one `device_id`, ordered by ascending timestamp.
@@ -320,7 +323,10 @@ mod tests {
         let p = ppg(42);
         let bytes = encode_packet(&p).expect("encode");
         assert_eq!(decode_packet(&bytes).expect("decode"), p);
-        assert!(matches!(decode_packet(&[0xff]), Err(StorageError::Codec(_))));
+        assert!(matches!(
+            decode_packet(&[0xff]),
+            Err(StorageError::Codec(_))
+        ));
     }
 
     #[test]
@@ -344,6 +350,8 @@ mod tests {
 
     #[test]
     fn error_display() {
-        assert!(StorageError::Write("x".into()).to_string().contains("write"));
+        assert!(StorageError::Write("x".into())
+            .to_string()
+            .contains("write"));
     }
 }

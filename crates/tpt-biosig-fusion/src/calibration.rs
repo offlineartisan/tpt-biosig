@@ -310,11 +310,10 @@ mod tests {
 
     #[test]
     fn overrides_are_applied() {
-        let cal = CalibrationSet::identity()
-            .with_transform(
-                Modality::NirCamera,
-                CoordinateTransformer::from_translation_mm(1.0, 2.0, 3.0),
-            );
+        let cal = CalibrationSet::identity().with_transform(
+            Modality::NirCamera,
+            CoordinateTransformer::from_translation_mm(1.0, 2.0, 3.0),
+        );
         let p = cal
             .to_world(Modality::NirCamera)
             .transform_point(&SpatialCoordinate::new(0.0, 0.0, 0.0));

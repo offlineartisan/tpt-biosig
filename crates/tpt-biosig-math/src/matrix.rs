@@ -312,6 +312,8 @@ mod tests {
         assert!((u.dot(&v) - 12.0).abs() < 1e-6);
         let w = u + v;
         assert_eq!(w.data[0], 5.0);
-        assert!((w.norm() - crate::scalar::sqrt(5.0 * 5.0 + (-3.0) * (-3.0) + 9.0 * 9.0)).abs() < 1e-5);
+        assert!(
+            (w.norm() - crate::scalar::sqrt(5.0 * 5.0 + (-3.0) * (-3.0) + 9.0 * 9.0)).abs() < 1e-5
+        );
     }
 }

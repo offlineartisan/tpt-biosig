@@ -6,8 +6,8 @@
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 
-extern crate tpt_biosig_math as math;
 extern crate tpt_biosig_dsp as dsp;
+extern crate tpt_biosig_math as math;
 
 pub mod ecg;
 pub mod emg;

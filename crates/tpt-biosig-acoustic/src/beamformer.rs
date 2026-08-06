@@ -234,11 +234,7 @@ impl<const N: usize> Beamformer<N> {
                 angle_start_rad + (line as f32) * angle_step_rad,
             );
             let base = line * samples_per_line;
-            self.beamform_line(
-                elements,
-                &geometry,
-                &mut out[base..base + samples_per_line],
-            );
+            self.beamform_line(elements, &geometry, &mut out[base..base + samples_per_line]);
         }
         lines
     }
@@ -327,7 +323,10 @@ mod tests {
         let bf = Beamformer::<N_ELEM>::new(config(Apodization::Rectangular));
         let first = bf.element_x(0);
         let last = bf.element_x(N_ELEM - 1);
-        assert!((first + last).abs() < 1e-9, "array not centered: {first} {last}");
+        assert!(
+            (first + last).abs() < 1e-9,
+            "array not centered: {first} {last}"
+        );
         assert!((last - first - (N_ELEM as f32 - 1.0) * PITCH).abs() < 1e-9);
     }
 
@@ -343,7 +342,10 @@ mod tests {
         // The edge element is farther from an on-axis focus than the centre one.
         let edge = bf.focus_delay_samples(0, r, 0.0);
         let centre = bf.focus_delay_samples(N_ELEM / 2, r, 0.0);
-        assert!(edge > centre + 1.0, "expected aperture curvature: {edge} {centre}");
+        assert!(
+            edge > centre + 1.0,
+            "expected aperture curvature: {edge} {centre}"
+        );
     }
 
     #[test]
@@ -448,9 +450,7 @@ mod tests {
         let data = point_reflector(&bf, 10.0e-3, 0.0);
         let slices = as_slices(&data);
         let mut sector = [0.0f32; 8 * 16];
-        let lines = bf.beamform_sector(
-            &slices, 6.0e-3, 0.5e-3, 16, -0.2, 0.05, 8, &mut sector,
-        );
+        let lines = bf.beamform_sector(&slices, 6.0e-3, 0.5e-3, 16, -0.2, 0.05, 8, &mut sector);
         assert_eq!(lines, 8);
         assert!(sector.iter().any(|&v| v.abs() > 1e-3));
     }

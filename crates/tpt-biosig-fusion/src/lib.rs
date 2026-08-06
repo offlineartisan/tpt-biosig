@@ -97,7 +97,10 @@ mod tests {
     #[test]
     fn errors_are_displayable() {
         use std::string::ToString;
-        assert_eq!(FusionError::CapacityExceeded.to_string(), "capacity exceeded");
+        assert_eq!(
+            FusionError::CapacityExceeded.to_string(),
+            "capacity exceeded"
+        );
         assert_ne!(FusionError::OutOfBounds, FusionError::DimensionMismatch);
     }
 }

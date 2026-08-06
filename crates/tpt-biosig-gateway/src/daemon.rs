@@ -220,9 +220,9 @@ mod tests {
         let ing = daemon.ingestor();
         ing.ingest_packet(
             "sim",
-            &tpt_biosig_core::raw::BiometricPacket::Ppg(
-                tpt_biosig_core::raw::PpgRawSample::new(1, 2, 3),
-            ),
+            &tpt_biosig_core::raw::BiometricPacket::Ppg(tpt_biosig_core::raw::PpgRawSample::new(
+                1, 2, 3,
+            )),
         )
         .unwrap();
         sd.trigger();

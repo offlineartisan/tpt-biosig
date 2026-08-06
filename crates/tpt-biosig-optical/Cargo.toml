@@ -11,3 +11,4 @@ description = "Optical signal processing: PPG, SpO2, NIR vein segmentation"
 tpt-biosig-core = { workspace = true }
 tpt-biosig-math = { workspace = true }
 tpt-biosig-dsp = { workspace = true }
+heapless = { workspace = true }
