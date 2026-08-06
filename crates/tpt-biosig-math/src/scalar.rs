@@ -250,4 +250,97 @@ mod tests {
         assert!((atan2(1.0, 1.0) - core::f32::consts::FRAC_PI_4).abs() < 1e-3);
         assert!((atan2(1.0, -1.0) - 3.0 * core::f32::consts::FRAC_PI_4).abs() < 1e-3);
     }
+
+    /// Sample a range with a step and return the worst absolute error against
+    /// the host `std` implementation.
+    fn worst_err<F, G>(start: f32, end: f32, step: f32, f: F, g: G) -> f32
+    where
+        F: Fn(f32) -> f32,
+        G: Fn(f32) -> f32,
+    {
+        let mut worst = 0.0f32;
+        let mut x = start;
+        while x <= end {
+            let e = (f(x) - g(x)).abs();
+            if e > worst {
+                worst = e;
+            }
+            x += step;
+        }
+        worst
+    }
+
+    /// Like [`worst_err`] but normalised by `max(|g|, 1)` so the bound is
+    /// relative for large-magnitude functions (exp/ln/sqrt) and absolute for
+    /// sub-unit values.
+    fn worst_rel_err<F, G>(start: f32, end: f32, step: f32, f: F, g: G) -> f32
+    where
+        F: Fn(f32) -> f32,
+        G: Fn(f32) -> f32,
+    {
+        let mut worst = 0.0f32;
+        let mut x = start;
+        while x <= end {
+            let denom = g(x).abs().max(1.0);
+            let e = (f(x) - g(x)).abs() / denom;
+            if e > worst {
+                worst = e;
+            }
+            x += step;
+        }
+        worst
+    }
+
+    /// Documented accuracy bounds of the custom scalar math vs host `std`.
+    /// These are the acceptance limits captured for Phase 1.5 (line 87).
+    #[test]
+    fn accuracy_bounds_vs_std() {
+        // sin/cos: 13th-degree Taylor, absolute error < 1e-4 over full circle.
+        assert!(
+            worst_err(-PI, PI, 0.01, sin, f32::sin) < 1e-4,
+            "sin error exceeded 1e-4"
+        );
+        assert!(
+            worst_err(-PI, PI, 0.01, cos, f32::cos) < 1e-4,
+            "cos error exceeded 1e-4"
+        );
+        // exp: 12-term Taylor on reduced range, relative error < 1e-3.
+        assert!(
+            worst_rel_err(-10.0, 10.0, 0.02, exp, f32::exp) < 1e-3,
+            "exp error exceeded 1e-3"
+        );
+        // ln: series on (m-1)/(m+1), relative error < 1e-3 for positive inputs.
+        assert!(
+            worst_rel_err(0.01, 50.0, 0.02, ln, f32::ln) < 1e-3,
+            "ln error exceeded 1e-3"
+        );
+        // sqrt: bit-trick seed + 2 Newton iters, relative error < 1e-3.
+        assert!(
+            worst_rel_err(0.01, 100.0, 0.02, sqrt, f32::sqrt) < 1e-3,
+            "sqrt error exceeded 1e-3"
+        );
+    }
+
+    #[test]
+    fn atan2_accuracy_vs_std() {
+        // Sweep all four quadrants, including negative coordinates.
+        let mut worst = 0.0f32;
+        let mut y = -10.0f32;
+        while y <= 10.0 {
+            let mut x = -10.0f32;
+            while x <= 10.0 {
+                if x == 0.0 && y == 0.0 {
+                    x += 0.1;
+                    continue;
+                }
+                let e = (atan2(y, x) - f32::atan2(y, x)).abs();
+                if e > worst {
+                    worst = e;
+                }
+                x += 0.1;
+            }
+            y += 0.1;
+        }
+        assert!(worst < 1e-3, "atan2 error exceeded 1e-3: {}", worst);
+    }
 }

@@ -36,6 +36,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use tpt_biosig_link::gatt::{GattSecurity, PairingPolicy};
 
 /// Default TCP/UDP ingestion port.
 pub const DEFAULT_LISTEN_PORT: u16 = 7878;
@@ -181,6 +182,49 @@ pub struct MqttConfig {
     pub topics: Vec<String>,
 }
 
+/// BLE GATT pairing/security policy for the peripheral side.
+///
+/// Defaults to a hardened configuration: passkey entry is required (Just-Works
+/// pairing is rejected). The `passkey` is the expected 6-digit code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct BleSecurityConfig {
+    /// When `true` (default) only passkey pairing is accepted; Just-Works is
+    /// denied.
+    pub require_passkey: bool,
+    /// The 6-digit passkey expected when `require_passkey` is `true`.
+    pub passkey: u32,
+}
+
+impl Default for BleSecurityConfig {
+    fn default() -> Self {
+        Self {
+            require_passkey: true,
+            passkey: 0,
+        }
+    }
+}
+
+impl BleSecurityConfig {
+    /// Build the shared [`GattSecurity`] view used by the link layer.
+    pub fn to_gatt_security(&self) -> GattSecurity {
+        if self.require_passkey {
+            GattSecurity::new(self.passkey)
+        } else {
+            GattSecurity {
+                policy: PairingPolicy::JustWorks,
+                passkey: self.passkey,
+            }
+        }
+    }
+
+    /// Enforce a pairing attempt. `provided` is the passkey entered by the peer
+    /// (or `None` for a Just-Works attempt).
+    pub fn verify_pairing(&self, provided: Option<u32>) -> bool {
+        self.to_gatt_security().verify_pairing(provided)
+    }
+}
+
 /// Root of `config.toml`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -193,6 +237,8 @@ pub struct GatewayConfig {
     pub devices: Vec<DeviceConfig>,
     /// MQTT bridge settings.
     pub mqtt: MqttConfig,
+    /// BLE GATT pairing/security policy for the peripheral side.
+    pub ble: BleSecurityConfig,
 }
 
 impl GatewayConfig {
@@ -350,5 +396,22 @@ topics = ["tpt-biosig/+/imu"]
     #[test]
     fn rejects_unknown_keys() {
         assert!(GatewayConfig::from_toml_str("[listen]\nnope = 1\n").is_err());
+    }
+
+    #[test]
+    fn ble_passkey_enforced() {
+        // Default config requires a passkey and rejects Just-Works (None).
+        let cfg = GatewayConfig::default();
+        assert!(cfg.ble.require_passkey);
+        assert!(!cfg.ble.verify_pairing(None));
+        assert!(!cfg.ble.verify_pairing(Some(cfg.ble.passkey + 1)));
+        assert!(cfg.ble.verify_pairing(Some(cfg.ble.passkey)));
+
+        // Explicit config can downgrade to Just-Works (still deny-only helper).
+        let toml = "[ble]\nrequire_passkey = false\npasskey = 123456\n";
+        let cfg = GatewayConfig::from_toml_str(toml).expect("parse");
+        assert!(!cfg.ble.require_passkey);
+        let sec = cfg.ble.to_gatt_security();
+        assert_eq!(sec.policy, PairingPolicy::JustWorks);
     }
 }

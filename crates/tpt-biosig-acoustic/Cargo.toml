@@ -11,6 +11,7 @@ description = "Acoustic processing: PCG, ultrasound beamforming, Doppler"
 tpt-biosig-core = { workspace = true }
 tpt-biosig-math = { workspace = true }
 tpt-biosig-dsp = { workspace = true }
+tpt-biosig-link = { workspace = true }
 heapless = { workspace = true }
 
 [dev-dependencies]

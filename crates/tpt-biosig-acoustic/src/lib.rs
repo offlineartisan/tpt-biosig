@@ -20,6 +20,7 @@
 
 extern crate tpt_biosig_core as core_types;
 extern crate tpt_biosig_dsp as dsp;
+extern crate tpt_biosig_link as link;
 extern crate tpt_biosig_math as math;
 
 #[cfg(test)]

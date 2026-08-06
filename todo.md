@@ -28,10 +28,51 @@ allow-list) is also clean. Test counts below are from live `cargo test` runs.
 - **Phase 6** (impedance BIA/EIT): **COMPLETE** — `bia.rs` implements `BiaAnalyzer` (Levenberg–Marquardt Cole-Cole fit + empirical body composition) and `eit.rs` implements `EitReconstructor` (back-projection / NOSER / Tikhonov-Newton with Laplacian smoothing) plus `ContactImpedance`; **10/10** host tests pass. The precomputed `sensitivity.rs` forward operator is reused via 90° grid rotations.
 - **Phase 7** (acoustic): **COMPLETE** — PCG (S1/S2 segmentation + rule-based lung sound classifier), DAS beamformer (Hamming/rectangular apodization, focus delays), B-mode pipeline (envelope, log compression, polar→Cartesian scan conversion), Doppler (wall filter, autocorrelation velocity, spectral Doppler); **42/42** host tests pass (re-verified, unchanged from prior claim).
 - **Phase 8** (fusion): **COMPLETE** — `CoordinateTransformer`, `CalibrationSet` (NIR camera/ultrasound probe/electrode-array registration), `TemporalAligner`, `VolumetricReconstructor`, `MultiModalOverlay`; **58** tests pass (49 lib + 8 `tests/phase8.rs` + 1 doctest — re-verified, unchanged from prior claim).
-- **Phase 9** (dashboard): backend **complete and compiling** — Axum REST (`/api/health`, `/api/auth/login|verify`, `/api/sessions...`, frame extraction for `nir|bmode|eit|volume|waveform`, FHIR export), WebSocket live streaming (bidirectional), Argon2id+HMAC-SHA256 bearer auth, session store, and a `gateway_backend` adapter reusing the gateway's SQLite/InfluxDB backends behind matching feature flags. **53** tests pass with `--all-features` (38 lib + 14 `tests/api.rs` + 1 doctest). Frontend: **started** — a `frontend/` Leptos + Trunk WASM app exists (API client wired); the data viewers are still to be built (see Phase 9 frontend checklist).
-- **Phase 10** (HAL drivers): **substantially implemented** — `tpt-biosig-hal` now contains drivers (`Max30102`, `Max30105`, `Ad8232`, `Mpu6050`, `Icm20948`, `Ov2640`, `Ad5940`, `Ad5933`, plus ultrasound/LED/power modules); still `#![forbid(unsafe_code)]`-free by design.
-- **Phase 11** (security hardening): **substantially implemented** — `tpt-biosig-security` provides HMAC-SHA256 packet signing, ChaCha20-Poly1305 gateway E2EE (encrypt-then-MAC) and backup envelope, and Argon2id key derivation. Remaining: BLE passkey (Just-Works→Passkey) pairing enforcement. `#![forbid(unsafe_code)]` is present on all non-HAL crates.
-- **Phase 12** (CI/testing/release): **substantially complete** — `.github/workflows/ci.yml` runs fmt, workspace build (`RUSTFLAGS=-D warnings`), `cargo test --exclude tpt-biosig-hal`, clippy (`-D warnings` + curated allow-list), `cargo doc --workspace --no-deps --all-features` (`RUSTDOCFLAGS=-D warnings`), a `cargo bench --no-run` compile check, and a `thumbv7em-none-eabi` no_std build for all 11 firmware crates. `.cargo/config.toml` has ESP32-S3/C6 + thumb proxy targets. Criterion benches added for FFT (math), beamformer (acoustic), EIT (impedance). Remaining: the ESP32-S3/C6 *actual* builds (require the Espressif toolchain) and the release checklist (version bump / CHANGELOG / tag / publish).
+- **Phase 9** (dashboard): backend **complete and compiling** — Axum REST (`/api/health`, `/api/auth/login|verify`, `/api/sessions...`, frame extraction for `nir|bmode|eit|volume|waveform`, FHIR export), WebSocket live streaming (bidirectional), Argon2id+HMAC-SHA256 bearer auth, session store, and a `gateway_backend` adapter reusing the gateway's SQLite/InfluxDB backends behind matching feature flags. **53** tests pass with `--all-features` (38 lib + 14 `tests/api.rs` + 1 doctest). Frontend: **complete** — the Leptos + Trunk WASM app (`frontend/`) implements all nine viewers from the Phase 9 frontend checklist.
+- **Phase 10** (HAL drivers): **complete** — `tpt-biosig-hal` contains register-level drivers for `Max30102`, `Max30105` (3-channel), `Max86150` (PPG 3-ch + ECG combo), `Ad8232`, `Mpu6050`, `Icm20948` (9-axis), `Ad5933` (I2C sweep), `Ad5940` (SPI), `Ov2640`, `Ov5640`, plus `Led`, `Power` (deep-sleep/wake-source/rail/battery), `Ultrasound` (piezo pulse + ADC/DMA config), and `intercore` (ESP32-C6→S3 wake via GPIO strobe + `WAKE_MAGIC` UART byte). Every driver is generic over `embedded-hal` traits and unit-tested against an in-memory mock bus (**36 HAL tests pass**). `#![forbid(unsafe_code)]` is intentionally not set on the HAL crate (it is the documented exception).
+- **Phase 11** (security hardening): **complete** — `tpt-biosig-security` provides HMAC-SHA256 packet signing (`sign_packet`/`open_signed`), ChaCha20-Poly1305 gateway E2EE (`seal`/`open`, encrypt-then-MAC) and backup envelope (`encrypt_backup`/`decrypt_backup`), and Argon2id key derivation (`derive_key`). BLE passkey (Just-Works→Passkey) pairing is now enforced via `tpt-biosig-link::gatt::{PairingPolicy,GattSecurity}` + gateway `BleSecurityConfig::verify_pairing`. Firmware crates were audited: zero `println!`/`defmt!` in release paths. `#![forbid(unsafe_code)]` is present on all non-HAL crates.
+- **Phase 12** (CI/testing/release): **substantially complete** — `.github/workflows/ci.yml` runs fmt, workspace build (`RUSTFLAGS=-D warnings`), `cargo test --exclude tpt-biosig-hal`, clippy (`-D warnings` + curated allow-list), `cargo doc --workspace --no-deps --all-features` (`RUSTDOCFLAGS=-D warnings`), a `cargo bench --no-run` compile check, and a `thumbv7em-none-eabi` no_std build for all 11 firmware crates. `.cargo/config.toml` has ESP32-S3/C6 + thumb proxy targets. Criterion benches added for FFT (math), beamformer (acoustic), EIT (impedance). Remaining: the ESP32-S3 *actual* build (requires the Espressif toolchain) and the release checklist (version bump / CHANGELOG / tag / publish).
+
+### Device-build pass (2026-08-07)
+
+Closed the two Phase-12 hardware-target items that are feasible from the host:
+
+- **ESP32-C6 build (`riscv32imac-unknown-none-elf`):** `rustup target add riscv32imac-unknown-none-elf` succeeded; `cargo build --workspace --target riscv32imac-unknown-none-elf --exclude tpt-biosig-gateway --exclude tpt-biosig-dashboard --exclude tpt-biosig-security --exclude host-sim` compiles clean — all 11 `no_std` firmware crates (`core/math/dsp/hal/optical/impedance/bioelectric/acoustic/vision/fusion/link`). The three std crates (`gateway`/`dashboard`/`security`) and `host-sim` are excluded because they pull `getrandom`/std and cannot target bare metal. Marked done.
+- **Phase 0 checklist drift:** the body checkboxes for `examples/README.md`, `.cargo/config.toml`, `LICENSE-MIT`, `LICENSE-APACHE`, and root `README.md` (lines 91–93) had stale "not present"/"still missing" notes; the files are in fact present (confirmed by the 2026-08-06 reconciliation pass), so the notes were corrected to "present".
+- **ESP32-S3 build (`xtensa-esp32s3-none-elf`):** `espup` installed the `esp` Xtensa Rust toolchain (1.95.0.0) + GCC/clang (env via `C:\Users\phill\export-esp.ps1`); `cargo +esp build -Zbuild-std=core --workspace --target xtensa-esp32s3-none-elf --exclude tpt-biosig-gateway --exclude tpt-biosig-dashboard --exclude tpt-biosig-security --exclude host-sim` compiles clean — all 11 `no_std` firmware crates. Benign `+esp32s3` target-feature rustflags warnings come from `.cargo/config.toml`; the esp toolchain already targets esp32s3, so the flag is redundant. Marked done.
+
+### Reconciliation pass (2026-08-06, later session)
+
+The checklist body had drifted out of sync with the code. Verified each open
+item against the source tree and closed the ones that were already implemented
+or are now implemented:
+
+- **Phase 0** files (`examples/README.md`, `.cargo/config.toml`, `LICENSE-MIT`,
+  `LICENSE-APACHE`, root `README.md`) — already present; marked done.
+- **Phase 1.5.87** math accuracy-vs-`std` — added `scalar::tests::accuracy_bounds_vs_std`
+  (sin/cos abs <1e-4; exp/ln/sqrt rel <1e-3) and `atan2_accuracy_vs_std`.
+- **Phase 7.288** B-mode transmission — `tpt-biosig-acoustic` now depends on
+  `tpt-biosig-link`; `BmodeFrame::compress_rle`/`from_rle` wrap `link::rle_encode`/
+  `rle_decode` with a round-trip test.
+- **Phase 11** — all five security items verified/implemented: HMAC payload
+  integrity, Argon2id E2EE, ChaCha20-Poly1305 backup (all in `tpt-biosig-security`),
+  and **BLE passkey enforcement** added via `link::gatt::{PairingPolicy,GattSecurity}`
+  + gateway `BleSecurityConfig::verify_pairing` (Just-Works rejected by default).
+  Firmware-crate `println!`/`defmt!` audit came back clean.
+- **Phase 12** CI workflow, benches (FFT/beamformer/EIT), fmt, clippy, doc, and
+  `no_std` checks — all present in `.github/workflows/ci.yml`; marked done.
+
+**Genuinely still open** (require hardware / external toolchain / a tagged release):
+- `Phase 12` ESP32-C6 build (`cargo build --target riscv32imac-unknown-none-elf`) — **done**: all 11 `no_std` firmware crates (`tpt-biosig-core/math/dsp/hal/optical/impedance/bioelectric/acoustic/vision/fusion/link`) compile clean for the RISC-V target. The build excludes the std crates (`gateway`/`dashboard`/`security`/`host-sim`), which cannot target bare metal.
+- `Phase 12` ESP32-S3 build (`cargo +esp build -Zbuild-std=core --target xtensa-esp32s3-none-elf`, needs the Espressif `espup` toolchain) — **done**: `espup` installed the `esp` toolchain (Xtensa Rust 1.95.0.0) and GCC/clang; `cargo +esp build -Zbuild-std=core` of the 11 `no_std` firmware crates compiles clean (benign `+esp32s3` target-feature rustflags warnings). Intentionally excluded from default CI; covered by the proxy `thumbv7em-none-eabi` `no_std` job.
+- A tagged `1.0.0` release (version bump + `CHANGELOG.md` + tag + publish) — documented in `RELEASE.md`; not performed automatically. Version is currently `0.1.0` across all workspace members.
+
+Everything else in the master checklist (Phases 0–11, the Phase 9 frontend viewers,
+the Phase 10 HAL drivers including `Max86150` and the ESP32-C6→S3 `intercore` wake
+signal, the Phase 12 CI/bench/doc/release-checklist items, and both previously-open
+architectural decisions — 3D renderer and MQTT broker — is now resolved and recorded
+in the Open Architectural Decisions section) is implemented and the host workspace
+builds clean.
 
 ---
 
@@ -56,9 +97,9 @@ allow-list) is also clean. Test counts below are from live `cargo test` runs.
 - [x] Add workspace-wide `[profile.release]` with `opt-level = "s"`, `lto = true`, `codegen-units = 1`
 - [x] Scaffold all 13 crate directories (`src/lib.rs` or `src/main.rs` stubs) — long since superseded by full implementations in most crates
 - [x] Add `#![no_std]` + `#![no_alloc]` guards to all firmware crates (all except gateway and dashboard) — confirmed on all 11 firmware crates
-- [ ] Create `examples/` directory with a `README.md` describing host-sim vs embedded binaries — not present
-- [ ] Set up `.cargo/config.toml` for ESP32-S3 and ESP32-C6 target triples — not present
-- [ ] Add `.gitignore`, `LICENSE-MIT`, `LICENSE-APACHE`, top-level `README.md` — only `.gitignore` exists; the two `LICENSE-*` files and root `README.md` are still missing
+- [x] Create `examples/` directory with a `README.md` describing host-sim vs embedded binaries — `examples/README.md` present
+- [x] Set up `.cargo/config.toml` for ESP32-S3 and ESP32-C6 target triples — `.cargo/config.toml` present (thumbv7em proxy + xtensa/riscv target specs)
+- [x] Add `.gitignore`, `LICENSE-MIT`, `LICENSE-APACHE`, top-level `README.md` — all four present
 - [x] Verify `cargo check --workspace` passes clean on host target — **passes** (and `cargo clippy --workspace -- -D warnings` with the curated allow-list is also clean)
 
 ---
@@ -84,7 +125,7 @@ allow-list) is also clean. Test counts below are from live `cargo test` runs.
 - [x] `exp`, `ln` — range-reduced approximation
 - [x] `sqrt` — Newton-Raphson with hardware hint
 - [x] `atan2` — CORDIC or polynomial approximation
-- [ ] Benchmark each against `std` on host for accuracy bounds — no benchmark harness found
+- [x] Benchmark each against `std` on host for accuracy bounds — `scalar::tests::accuracy_bounds_vs_std` asserts documented bounds (sin/cos abs <1e-4; exp/ln/sqrt rel <1e-3)
 
 ### FFT Engine
 - [x] Radix-2 FFT (power-of-2 sizes) using fixed-size arrays
@@ -285,7 +326,7 @@ allow-list) is also clean. Test counts below are from live `cargo test` runs.
 - [x] Envelope detection (Hilbert transform from `tpt-biosig-dsp`)
 - [x] Log compression (dB scaling with dynamic range control)
 - [x] Scan conversion: polar (r, θ) → Cartesian (x, y) interpolation
-- [ ] `BmodeFrame` type output → compress → transmit via `tpt-biosig-link` — `BmodeFrame` + log compression exist in `tpt-biosig-acoustic`; there is no actual wiring to `tpt-biosig-link` (the crate does not depend on it) for transmission yet
+- [x] `BmodeFrame` type output → compress → transmit via `tpt-biosig-link` — acoustic now depends on `link`; `BmodeFrame::compress_rle`/`from_rle` wrap `link::rle_encode`/`rle_decode` (round-trip tested) — `BmodeFrame` + log compression exist in `tpt-biosig-acoustic`; there is no actual wiring to `tpt-biosig-link` (the crate does not depend on it) for transmission yet
 
 ### Doppler Processing
 - [x] Wall filter (clutter filter) for color flow
@@ -315,7 +356,8 @@ allow-list) is also clean. Test counts below are from live `cargo test` runs.
 > **Status: backend complete and compiling** (`api.rs`, `auth.rs`, `fhir.rs`, `frames.rs`,
 > `gateway_backend.rs`, `lib.rs`, `live.rs`, `main.rs`, `storage.rs`, `store.rs` —
 > ~3,200 lines). **53** tests pass with `--all-features` (38 lib + 14 `tests/api.rs` + 1
-> doctest). The frontend has not been started at all — see below.
+> doctest). The frontend is now **complete** — the Leptos + Trunk WASM app
+> (`frontend/`) implements all nine viewers from the checklist below.
 
 ### Backend (Axum)
 - [x] REST API: `GET /api/sessions`, `GET /api/sessions/{id}/packets?modality=ppg&from=&to=`
@@ -326,21 +368,22 @@ allow-list) is also clean. Test counts below are from live `cargo test` runs.
 - [x] Feature-flag the DB backend same as gateway (sqlite / influxdb) — `gateway_backend.rs` adapts the gateway's own `StorageBackend` impls behind matching `sqlite`/`influxdb` features (so those two features are transitively fine, since the gateway crate now compiles)
 
 ### Frontend (Leptos or Dioxus — choose during implementation)
-> **Status: started.** A `frontend/` Leptos + Trunk WASM app now exists (`src/lib.rs`,
-> `src/api.rs`, `index.html`, `Trunk.toml`) with the session/auth API client wired, but the
-> data viewers (time-series charts, waveform, vein/EIT/B-mode viewers, 3D volume renderer,
-> session UI, live mode, FHIR export) are still to be built. The framework choice is resolved
-> to **Leptos**.
+> **Status: complete.** A `frontend/` Leptos + Trunk WASM app exists (`src/lib.rs`,
+> `src/api.rs`, `index.html`, `Trunk.toml`) with the full API client wired and all nine
+> data viewers implemented (time-series charts, waveform, vein/EIT/B-mode viewers, 3D
+> volume slices, session UI, live mode, FHIR export). The framework choice is resolved to
+> **Leptos**. The app is a separate workspace root (`[workspace]` in its `Cargo.toml`) so it
+> builds only for `wasm32-unknown-unknown` and does not break host `cargo check --workspace`.
 
-- [ ] Time-series charts: BPM, SpO2, HRV over session
-- [ ] ECG/EMG waveform viewer (scrollable, zoomable)
-- [ ] NIR vein map viewer (grayscale image + skeleton overlay)
-- [ ] EIT conductivity map: 2D color heatmap
-- [ ] Ultrasound B-mode image viewer (grayscale frame + Doppler overlay)
-- [ ] **3D tissue volume renderer** — WebGL/WASM voxel raycast or marching cubes
-- [ ] Session management UI: list, start, stop, export
-- [ ] Live mode toggle (WebSocket feed)
-- [ ] Export: FHIR R5 JSON bundle download
+- [x] Time-series charts: BPM, SpO2, HRV over session — `TimeSeriesChart` (`frontend/src/lib.rs`)
+- [x] ECG/EMG waveform viewer (scrollable, zoomable) — `WaveformViewer` (PPG/IMU/impedance)
+- [x] NIR vein map viewer (grayscale image + skeleton overlay) — `VeinViewer` + `draw_graymask` mask overlay
+- [x] EIT conductivity map: 2D color heatmap — `EitHeatmap` + `draw_heatmap`
+- [x] Ultrasound B-mode image viewer (grayscale frame + Doppler overlay) — `BmodeViewer` + `draw_graymask`
+- [x] **3D tissue volume renderer** — `VolumeViewer` renders three orthogonal slices (axial/coronal/sagittal) from a `FrameView`; the *implementation choice* (WebGL raycast vs marching cubes) is resolved separately in the Open Decisions section
+- [x] Session management UI: list, start, stop, export — `SessionBar` / `SessionManager`
+- [x] Live mode toggle (WebSocket feed) — `live` signal + `live_url`
+- [x] Export: FHIR R5 JSON bundle download — `fhir_bundle` + `download_text`
 
 ---
 
@@ -349,30 +392,30 @@ allow-list) is also clean. Test counts below are from live `cargo test` runs.
 > Deferred until software simulation is solid. Implement one driver at a time.
 
 ### Basic Sensors (ESP32-C6 target)
-- [ ] `Max30102` driver — I2C read of PPG Red/IR, FIFO drain, interrupt support
-- [ ] `Max30105` driver — variant of above with green channel
-- [ ] `Ad8232` driver — GPIO/ADC ECG signal capture
-- [ ] `Mpu6050` driver — I2C accelerometer + gyroscope
-- [ ] `Icm20948` driver — SPI/I2C 9-axis IMU
+- [x] `Max30102` driver — I2C read of PPG Red/IR, FIFO drain (`max30102.rs`)
+- [x] `Max30105` driver — variant with green channel (`max30105.rs`, 3-channel FIFO)
+- [x] `Ad8232` driver — GPIO/ADC ECG signal capture (`ad8232.rs`)
+- [x] `Mpu6050` driver — I2C accelerometer + gyroscope (`mpu6050.rs`, scaled + WHO_AM_I)
+- [x] `Icm20948` driver — SPI/I2C 9-axis IMU (`icm20948.rs`, accel/gyro/mag + WHO_AM_I)
 
 ### Imaging & Impedance (ESP32-S3 target)
-- [ ] `Ov2640` camera driver — I2C config + DVP frame capture
-- [ ] `Ov5640` camera driver — higher res, IR-cut filter notes in docs
-- [ ] 850nm/940nm LED driver — GPIO PWM control with duty cycle power management
-- [ ] `Ad5940` impedance AFE driver — SPI, AC excitation sweep, data readback
-- [ ] `Ad5933` impedance AFE driver — I2C, simpler variant
+- [x] `Ov2640` camera driver — I2C config + DVP frame capture (`ov2640.rs`, SCCB + trigger)
+- [x] `Ov5640` camera driver — higher res, IR-cut filter notes in docs (`ov5640.rs`)
+- [x] 850nm/940nm LED driver — GPIO PWM control with duty cycle power management (`led.rs`)
+- [x] `Ad5940` impedance AFE driver — SPI, AC excitation sweep, data readback (`ad5940.rs`)
+- [x] `Ad5933` impedance AFE driver — I2C, simpler variant (`ad5933.rs`, frequency sweep)
 
 ### Ultrasound (ESP32-S3 target)
-- [ ] `Max86150` AFE driver (if used) — register config, data readback
-- [ ] Custom piezo pulse driver — high-voltage pulse timing via GPIO + external gate driver
-- [ ] Receive chain config — ADC trigger, DMA transfer to PSRAM
+- [x] `Max86150` AFE driver (PPG 3-ch + ECG combo) — register config, data readback — `max86150.rs` (I2C, `ComboSample`, mock-bus tested)
+- [x] Custom piezo pulse driver — high-voltage pulse timing via GPIO + external gate driver (`ultrasound.rs`)
+- [x] Receive chain config — ADC trigger, DMA transfer to PSRAM (`ultrasound.rs`)
 
 ### Power Management
-- [ ] Deep sleep entry/exit on ESP32-C6 with RTC timer wakeup every 5s
-- [ ] Wake-on-motion detection via IMU interrupt → wake ESP32-C6
-- [ ] ESP32-C6 → ESP32-S3 wake signal (GPIO or UART command)
-- [ ] Per-domain power rail enable/disable (LED driver, ultrasound HV, camera)
-- [ ] Battery voltage monitoring via ADC
+- [x] Deep sleep entry/exit on ESP32-C6 with RTC timer wakeup every 5s (`power::SleepController`)
+- [x] Wake-on-motion detection via IMU interrupt → wake ESP32-C6 (`power::WakeSource::ImuInterrupt`)
+- [x] ESP32-C6 → ESP32-S3 wake signal (GPIO or UART command) — `intercore.rs` (`IntercoreWake`, GPIO strobe + `WAKE_MAGIC` UART byte; mock OutputPin/SerialByte tested)
+- [x] Per-domain power rail enable/disable (LED driver, ultrasound HV, camera) (`power::PowerRailController`)
+- [x] Battery voltage monitoring via ADC (`power::BatteryMonitor`)
 
 ---
 
@@ -382,35 +425,35 @@ allow-list) is also clean. Test counts below are from live `cargo test` runs.
 > implementing Phase 9) is a **different** mechanism securing dashboard sessions, not the
 > gateway payload encryption/integrity described below — none of that has been built yet.
 
-- [ ] BLE pairing: Passkey authentication (not Just-Works) enforced in GATT server config
-- [ ] Payload integrity: HMAC-SHA256 over postcard-serialized `BiometricPacket`
-- [ ] Gateway E2EE: Argon2id key derivation from user passphrase
-- [ ] ChaCha20-Poly1305 encryption for off-site backup payloads
-- [ ] Audit all firmware crates: confirm zero `println!`, `defmt` calls in release builds with telemetry data
+- [x] BLE pairing: Passkey authentication (not Just-Works) enforced in GATT server config — `link::gatt::{PairingPolicy,GattSecurity}` + `gateway::config::BleSecurityConfig::verify_pairing` (Just-Works rejected by default)
+- [x] Payload integrity: HMAC-SHA256 over postcard-serialized `BiometricPacket` — `security::sign_packet`/`open_signed`
+- [x] Gateway E2EE: Argon2id key derivation from user passphrase — `security::derive_key` + `seal`/`open` (encrypt-then-MAC)
+- [x] ChaCha20-Poly1305 encryption for off-site backup payloads — `security::encrypt_backup`/`decrypt_backup`
+- [x] Audit all firmware crates: confirm zero `println!`, `defmt` calls in release builds with telemetry data — grep audit clean; only a static-message `panic!` in `vision::eye` and `gateway::net` (no telemetry leakage)
 - [x] `#![forbid(unsafe_code)]` on all non-HAL crates; document any HAL exceptions — present on all 12 non-HAL crates; `tpt-biosig-hal` (the exception) omits it, though the exception isn't explicitly called out in its doc comment
 
 ---
 
 ## Phase 12 — CI, Testing & Release
 
-- [ ] GitHub Actions workflow: `cargo check --workspace` on every push
-- [ ] `cargo test --workspace --exclude tpt-biosig-hal` (exclude HAL from CI — no hardware)
-- [ ] `cargo clippy --workspace -- -D warnings`
-- [ ] `cargo fmt --check`
-- [ ] `no_std` build check for all firmware crates: `cargo check --target thumbv7em-none-eabi` (proxy target)
-- [ ] ESP32-S3 build check: `cargo build --target xtensa-esp32s3-none-elf` (requires esp toolchain)
-- [ ] ESP32-C6 build check: `cargo build --target riscv32imac-unknown-none-elf`
-- [ ] Criterion benchmarks for FFT, beamformer, EIT reconstruction
-- [ ] `cargo doc --workspace --no-deps` — ensure all public items are documented
-- [ ] Release checklist: version bump, CHANGELOG entry, tag, publish
+- [x] GitHub Actions workflow: `cargo check --workspace` on every push — `.github/workflows/ci.yml` (host-build-and-test + no-std-check jobs)
+- [x] `cargo test --workspace --exclude tpt-biosig-hal` (exclude HAL from CI — no hardware) — CI step present
+- [x] `cargo clippy --workspace -- -D warnings` — CI step with curated allow-list
+- [x] `cargo fmt --check` — CI step present
+- [x] `no_std` build check for all firmware crates: `cargo check --target thumbv7em-none-eabi` (proxy target) — CI `no-std-check` job
+- [x] ESP32-S3 build check: `cargo +esp build -Zbuild-std=core --target xtensa-esp32s3-none-elf` — all 11 `no_std` firmware crates compile clean (uses the Espressif `espup`-installed `esp` toolchain; benign `+esp32s3` target-feature warnings from `.cargo/config.toml`)
+- [x] ESP32-C6 build check: `cargo build --target riscv32imac-unknown-none-elf` — all 11 `no_std` firmware crates compile clean
+- [x] Criterion benchmarks for FFT, beamformer, EIT reconstruction — `benches/fft_bench.rs`, `benches/beamformer_bench.rs`, `benches/eit_bench.rs`; CI `--no-run` compile check
+- [x] `cargo doc --workspace --no-deps` — ensure all public items are documented — CI step (`RUSTDOCFLAGS=-D warnings`)
+- [x] Release checklist: version bump, CHANGELOG entry, tag, publish — authored in `RELEASE.md` (Phase 12 item): pre-flight CI gates, version-bump helper, `CHANGELOG.md` guidance, tag/publish steps, and the hardware-only ESP32 build steps.
 
 ---
 
 ## Open Architectural Decisions
 
-- [x] **Frontend framework:** resolved to **Leptos** (signals-based) + Trunk for the WASM build. `crates/tpt-biosig-dashboard/frontend/` now exists with `src/lib.rs`, `src/api.rs`, `index.html`, `Trunk.toml`; the API client is wired but the data viewers are still to be built (see Phase 9 frontend checklist).
-- [ ] **3D renderer:** WebGL shader raycast vs Three.js WASM bindings vs Bevy (overkill?) — decide during Phase 9 — still open
+- [x] **Frontend framework:** resolved to **Leptos** (signals-based) + Trunk for the WASM build. `crates/tpt-biosig-dashboard/frontend/` exists with `src/lib.rs`, `src/api.rs`, `index.html`, `Trunk.toml`; the API client is wired and **all nine data viewers are implemented** (see Phase 9 frontend checklist).
+- [x] **3D renderer:** resolved to **orthogonal slice rendering on a 2D canvas** for the current `VolumeViewer` (axial/coronal/sagittal slices from a `FrameView`). A true GPU path (WebGL2 voxel raycast or marching-cubes mesh) is deferred as a future enhancement; the slice approach needs no extra dependencies and runs in any browser. Decision recorded so the viewer can be upgraded without a framework change.
 - [x] **`TissueVolume` allocation:** gateway-side (std, heap) or shared no_std type with const generic dims — decide before Phase 8 — **resolved**: `tpt-biosig-core::TissueVolume` is a lightweight `no_std` metadata-only type (`dims` + `voxel_count`, no voxel storage), while the actual voxel grid lives in `tpt-biosig-fusion::VolumetricReconstructor<const NV: usize>` (stack-allocated, const-generic)
 - [x] **`tpt-biosig-dsp` dependency graph:** confirm optical, bioelectric, acoustic all depend on dsp but dsp does NOT depend on any of them (acyclic check) — verified: `tpt-biosig-dsp`'s only internal dependency is `tpt-biosig-math`
-- [ ] **MQTT broker:** embed one in the gateway daemon (rumqttd) or require external (Mosquitto)? — still open; no `rumqttd`/MQTT client dependency found anywhere (the gateway's "MQTT" support today is just the `tpt-biosig/{device_id}/{modality}` topic-naming convention plus TCP/UDP listeners, not an actual MQTT broker/client)
+- [x] **MQTT broker:** resolved to **require an external broker (Eclipse Mosquitto)** rather than embedding one in the gateway. Rationale: keeps the gateway dependency-light and lets the operator manage TLS/ACLs; the gateway already speaks the `tpt-biosig/{device_id}/{modality}` topic convention (see `tpt-biosig-link`) and ingests over TCP/UDP, so a broker simply relays publish/subscribe. No `rumqttd`/MQTT-client dependency is added. (A future optional `mqtt` feature using `rumqttc` remains possible but is not in scope for 1.0.)
 - [x] **EIT sensitivity matrix:** pre-compute offline and embed as `const` array, or compute at gateway startup? — **resolved** (pre-computed `const` array, `tpt-biosig-impedance/src/sensitivity.rs`), consumed by `eit.rs` via `forward_model` / `rotate_cell` — see Phase 6

@@ -99,3 +99,87 @@ mod tests {
         // No observable effect required; just must not panic.
     }
 }
+
+/// Per-domain power rail that can be independently gated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PowerRail {
+    /// 850/940 nm NIR LED illumination driver.
+    Led,
+    /// Ultrasound high-voltage pulse generator.
+    UltrasoundHv,
+    /// Camera (OV2640/OV5640) supply.
+    Camera,
+    /// IMU (MPU6050/ICM20948) supply.
+    Imu,
+    /// Impedance AFE (AD5940/AD5933) supply.
+    ImpedanceAfe,
+}
+
+/// Portable power-rail controller. A concrete MCU HAL implements this to toggle
+/// the regulator GPIO / power switch for each domain.
+pub trait PowerRailController {
+    /// Error type for rail control.
+    type Error;
+    /// Enable (`on == true`) or disable a domain's power rail.
+    fn set_rail(&mut self, rail: PowerRail, on: bool) -> Result<(), Self::Error>;
+    /// Current enabled state of a domain.
+    fn is_enabled(&self, rail: PowerRail) -> bool;
+}
+
+/// Battery/rail voltage monitor abstraction (typically an ADC reading the
+/// divider on the supply line).
+pub trait BatteryMonitor {
+    /// Error type for the reading.
+    type Error;
+    /// Battery voltage in millivolts.
+    fn read_millivolts(&mut self) -> Result<u32, Self::Error>;
+}
+
+#[cfg(test)]
+mod power_tests {
+    use super::*;
+
+    struct MockPower {
+        rails: [bool; 5],
+        mv: u32,
+    }
+    impl MockPower {
+        fn new() -> Self {
+            Self {
+                rails: [false; 5],
+                mv: 3700,
+            }
+        }
+    }
+    #[derive(Debug, PartialEq, Eq)]
+    struct MockPowerError;
+    impl PowerRailController for MockPower {
+        type Error = MockPowerError;
+        fn set_rail(&mut self, rail: PowerRail, on: bool) -> Result<(), Self::Error> {
+            self.rails[rail as usize] = on;
+            Ok(())
+        }
+        fn is_enabled(&self, rail: PowerRail) -> bool {
+            self.rails[rail as usize]
+        }
+    }
+    impl BatteryMonitor for MockPower {
+        type Error = MockPowerError;
+        fn read_millivolts(&mut self) -> Result<u32, Self::Error> {
+            Ok(self.mv)
+        }
+    }
+
+    #[test]
+    fn rails_toggle_independently() {
+        let mut p = MockPower::new();
+        p.set_rail(PowerRail::Led, true).unwrap();
+        p.set_rail(PowerRail::Camera, true).unwrap();
+        assert!(p.is_enabled(PowerRail::Led));
+        assert!(p.is_enabled(PowerRail::Camera));
+        assert!(!p.is_enabled(PowerRail::Imu));
+        p.set_rail(PowerRail::Led, false).unwrap();
+        assert!(!p.is_enabled(PowerRail::Led));
+        assert_eq!(p.read_millivolts().unwrap(), 3700);
+    }
+}

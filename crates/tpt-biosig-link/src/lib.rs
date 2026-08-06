@@ -30,6 +30,53 @@ pub mod gatt {
     pub const NIR_CHAR_UUID: u16 = 0xFEE6;
     /// Command / control characteristic.
     pub const CONTROL_CHAR_UUID: u16 = 0xFEE7;
+
+    /// BLE GATT pairing security policy for the peripheral (server) side.
+    ///
+    /// A hardened deployment rejects `JustWorks` (no MITM protection) and requires
+    /// numeric-comparison / passkey entry.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum PairingPolicy {
+        /// Just-Works (no MITM protection). Rejected by a hardened gateway config.
+        JustWorks,
+        /// Numeric Comparison / Passkey entry (MITM-protected).
+        Passkey,
+    }
+
+    impl Default for PairingPolicy {
+        fn default() -> Self {
+            PairingPolicy::Passkey
+        }
+    }
+
+    /// GATT server security configuration.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct GattSecurity {
+        /// Required pairing policy.
+        pub policy: PairingPolicy,
+        /// Expected 6-digit passkey when `policy == PairingPolicy::Passkey`.
+        pub passkey: u32,
+    }
+
+    impl GattSecurity {
+        /// A passkey-protected server with the given 6-digit code.
+        pub const fn new(passkey: u32) -> Self {
+            Self {
+                policy: PairingPolicy::Passkey,
+                passkey,
+            }
+        }
+
+        /// Enforce a pairing attempt:
+        /// * `JustWorks` is always rejected (MITM-free).
+        /// * `Passkey` must supply the exact expected code.
+        pub fn verify_pairing(&self, provided: Option<u32>) -> bool {
+            match self.policy {
+                PairingPolicy::JustWorks => false,
+                PairingPolicy::Passkey => provided == Some(self.passkey),
+            }
+        }
+    }
 }
 
 /// Build an MQTT topic string: `tpt-biosig/{device_id}/{modality}`.

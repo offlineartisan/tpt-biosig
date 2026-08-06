@@ -110,6 +110,43 @@ impl BmodeFrame {
         }
         best.map(|(x, y)| (x, y, best_v))
     }
+
+    /// Compress the greyscale pixels with run-length encoding for transmission
+    /// over the link layer ([`link::rle_encode`]).
+    ///
+    /// Writes pairs of `[value, count]` into `out` and returns the number of
+    /// bytes written. The frame's `width`/`height`/`timestamp_us` must be sent
+    /// separately (e.g. as framing metadata) so the receiver can size and
+    /// [`BmodeFrame::from_rle`] the image.
+    pub fn compress_rle(&self, out: &mut [u8]) -> usize {
+        link::rle_encode(&self.pixels, out)
+    }
+
+    /// Reconstruct a frame from an RLE-compressed payload produced by
+    /// [`BmodeFrame::compress_rle`].
+    ///
+    /// `rle` must decode to exactly `width * height` pixels. Returns `Err(())`
+    /// on a size mismatch or buffer overflow.
+    pub fn from_rle(width: u16, height: u16, timestamp_us: u64, rle: &[u8]) -> Result<Self, ()> {
+        let count = (width as usize) * (height as usize);
+        if count > MAX_BMODE_PIXELS {
+            return Err(());
+        }
+        let mut pixels = HVec::new();
+        for _ in 0..count {
+            pixels.push(0).map_err(|_| ())?;
+        }
+        let written = link::rle_decode(rle, &mut pixels);
+        if written != count {
+            return Err(());
+        }
+        Ok(Self {
+            pixels,
+            width,
+            height,
+            timestamp_us,
+        })
+    }
 }
 
 /// Envelope-detect a real RF scan line via the Hilbert transform.
@@ -594,5 +631,34 @@ mod tests {
         let frame = scan_convert(&polar, &geom, 24, 24).unwrap();
         let (_, _, bv) = frame.brightest().unwrap();
         assert!(bv > 200, "expected a bright reflector arc, got {bv}");
+    }
+
+    #[test]
+    fn bmode_rle_transport_roundtrip() {
+        let mut frame = BmodeFrame::with_size(8, 8).unwrap();
+        frame.timestamp_us = 42;
+        for y in 0..8 {
+            for x in 0..8 {
+                frame.set_pixel(x, y, ((x * 16 + y * 3) % 256) as u8);
+            }
+        }
+        // Compress for transmission (RLE may expand non-repeating data; it is
+        // still a valid, decodable framing).
+        let mut rle = [0u8; 256];
+        let n = frame.compress_rle(&mut rle);
+        assert!(n > 0, "RLE produced no bytes");
+        // Reconstruct on the receiver from framing metadata + RLE payload.
+        let back = BmodeFrame::from_rle(frame.width, frame.height, frame.timestamp_us, &rle[..n])
+            .expect("decode");
+        assert_eq!(back, frame);
+    }
+
+    #[test]
+    fn bmode_rle_rejects_size_mismatch() {
+        let frame = BmodeFrame::with_size(4, 4).unwrap();
+        let mut rle = [0u8; 64];
+        let n = frame.compress_rle(&mut rle);
+        // Claiming a larger size than the RLE decodes to must fail.
+        assert!(BmodeFrame::from_rle(8, 8, 0, &rle[..n]).is_err());
     }
 }
