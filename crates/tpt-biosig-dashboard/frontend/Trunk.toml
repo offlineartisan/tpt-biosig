@@ -1,0 +1,4 @@
+[build]
+# Build the WASM frontend into the dashboard's static dir so the Axum
+# `static_service` serves the real app (replacing the placeholder shell).
+dist = "../static"

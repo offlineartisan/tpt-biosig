@@ -1,7 +1,10 @@
 # Rust / Cargo
-/target/
+target/
 **/*.rs.bk
 Cargo.lock
+
+# Trunk (WASM frontend build)
+.trunk/
 
 # ESP toolchain artifacts
 .embuild/

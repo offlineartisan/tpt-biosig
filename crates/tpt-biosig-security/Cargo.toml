@@ -1,0 +1,20 @@
+[package]
+name = "tpt-biosig-security"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Host-side payload integrity (HMAC-SHA256), E2EE (ChaCha20-Poly1305 + Argon2id), and backup encryption for tpt-biosig"
+
+[dependencies]
+tpt-biosig-core = { workspace = true }
+postcard = { workspace = true, features = ["use-std"] }
+hmac = "0.12"
+sha2 = "0.10"
+chacha20poly1305 = "0.10"
+argon2 = "0.5"
+getrandom = "0.2"
+
+[dev-dependencies]
+postcard = { workspace = true, features = ["use-std"] }

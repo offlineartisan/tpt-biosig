@@ -432,4 +432,4 @@ mod tests {
         assert_eq!(f.normalize(-1.0), 0.0);
     }
 }
-</content>
+
