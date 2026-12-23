@@ -146,8 +146,14 @@ impl<const N: usize> Beamformer<N> {
     /// Round-trip time of flight (seconds) between the transmit origin (array
     /// centre), a focus at `(range_m, angle_rad)`, and element `e`.
     pub fn focus_delay_s(&self, e: usize, range_m: f32, angle_rad: f32) -> f32 {
-        let fx = range_m * sin(angle_rad);
-        let fz = range_m * cos(angle_rad);
+        self.steered_delay_s(e, range_m, sin(angle_rad), cos(angle_rad))
+    }
+
+    /// [`Self::focus_delay_s`] with the sine and cosine of the steering angle
+    /// already evaluated, so that loops over one angle compute them once.
+    fn steered_delay_s(&self, e: usize, range_m: f32, sin_a: f32, cos_a: f32) -> f32 {
+        let fx = range_m * sin_a;
+        let fz = range_m * cos_a;
         let dx = fx - self.element_x(e);
         let receive = sqrt(dx * dx + fz * fz);
         (range_m + receive) / self.config.sound_speed_m_s
@@ -176,11 +182,22 @@ impl<const N: usize> Beamformer<N> {
     /// normalised by the sum of the weights so different apodizations stay
     /// comparable in amplitude.
     pub fn delay_and_sum(&self, elements: &[&[f32]], range_m: f32, angle_rad: f32) -> f32 {
+        self.steered_delay_and_sum(elements, range_m, sin(angle_rad), cos(angle_rad))
+    }
+
+    /// [`Self::delay_and_sum`] for a precomputed steering sine and cosine.
+    fn steered_delay_and_sum(
+        &self,
+        elements: &[&[f32]],
+        range_m: f32,
+        sin_a: f32,
+        cos_a: f32,
+    ) -> f32 {
         let n = elements.len().min(N);
         let mut acc = 0.0;
         let mut wsum = 0.0;
         for (e, channel) in elements.iter().enumerate().take(n) {
-            let idx = self.focus_delay_samples(e, range_m, angle_rad);
+            let idx = self.steered_delay_s(e, range_m, sin_a, cos_a) * self.config.sample_rate_hz;
             acc += self.weights[e] * sample_linear(channel, idx);
             wsum += self.weights[e];
         }
@@ -199,8 +216,12 @@ impl<const N: usize> Beamformer<N> {
         geometry: &ScanLineGeometry,
         out: &mut [f32],
     ) -> usize {
+        // The steering angle is fixed along a line, so evaluate its sine and
+        // cosine here and not once per element per depth.
+        let sin_a = sin(geometry.angle_rad);
+        let cos_a = cos(geometry.angle_rad);
         for (i, slot) in out.iter_mut().enumerate() {
-            *slot = self.delay_and_sum(elements, geometry.range_at(i), geometry.angle_rad);
+            *slot = self.steered_delay_and_sum(elements, geometry.range_at(i), sin_a, cos_a);
         }
         out.len()
     }
