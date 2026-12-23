@@ -146,8 +146,14 @@ impl<const N: usize> Beamformer<N> {
     /// Round-trip time of flight (seconds) between the transmit origin (array
     /// centre), a focus at `(range_m, angle_rad)`, and element `e`.
     pub fn focus_delay_s(&self, e: usize, range_m: f32, angle_rad: f32) -> f32 {
-        let fx = range_m * sin(angle_rad);
-        let fz = range_m * cos(angle_rad);
+        self.steered_delay_s(e, range_m, sin(angle_rad), cos(angle_rad))
+    }
+
+    /// [`Self::focus_delay_s`] with the sine and cosine of the steering angle
+    /// already evaluated, so that loops over one angle compute them once.
+    fn steered_delay_s(&self, e: usize, range_m: f32, sin_a: f32, cos_a: f32) -> f32 {
+        let fx = range_m * sin_a;
+        let fz = range_m * cos_a;
         let dx = fx - self.element_x(e);
         let receive = sqrt(dx * dx + fz * fz);
         (range_m + receive) / self.config.sound_speed_m_s
@@ -176,11 +182,22 @@ impl<const N: usize> Beamformer<N> {
     /// normalised by the sum of the weights so different apodizations stay
     /// comparable in amplitude.
     pub fn delay_and_sum(&self, elements: &[&[f32]], range_m: f32, angle_rad: f32) -> f32 {
+        self.steered_delay_and_sum(elements, range_m, sin(angle_rad), cos(angle_rad))
+    }
+
+    /// [`Self::delay_and_sum`] for a precomputed steering sine and cosine.
+    fn steered_delay_and_sum(
+        &self,
+        elements: &[&[f32]],
+        range_m: f32,
+        sin_a: f32,
+        cos_a: f32,
+    ) -> f32 {
         let n = elements.len().min(N);
         let mut acc = 0.0;
         let mut wsum = 0.0;
         for (e, channel) in elements.iter().enumerate().take(n) {
-            let idx = self.focus_delay_samples(e, range_m, angle_rad);
+            let idx = self.steered_delay_s(e, range_m, sin_a, cos_a) * self.config.sample_rate_hz;
             acc += self.weights[e] * sample_linear(channel, idx);
             wsum += self.weights[e];
         }
@@ -199,8 +216,12 @@ impl<const N: usize> Beamformer<N> {
         geometry: &ScanLineGeometry,
         out: &mut [f32],
     ) -> usize {
+        // The steering angle is fixed along a line, so evaluate its sine and
+        // cosine here and not once per element per depth.
+        let sin_a = sin(geometry.angle_rad);
+        let cos_a = cos(geometry.angle_rad);
         for (i, slot) in out.iter_mut().enumerate() {
-            *slot = self.delay_and_sum(elements, geometry.range_at(i), geometry.angle_rad);
+            *slot = self.steered_delay_and_sum(elements, geometry.range_at(i), sin_a, cos_a);
         }
         out.len()
     }
@@ -360,6 +381,39 @@ mod tests {
         let sum_h: f32 = ham.weights().iter().sum();
         let sum_r: f32 = rect.weights().iter().sum();
         assert!(sum_h < sum_r);
+    }
+
+    #[test]
+    fn steered_line_samples_each_channel_at_its_delay() {
+        // On ramp channels `data[n] = n`, linear interpolation returns the
+        // sample index itself, so the output is the mean focus delay.
+        let bf = Beamformer::<N_ELEM>::new(config(Apodization::Rectangular));
+        let mut data = [[0.0f32; N_RF]; N_ELEM];
+        for channel in data.iter_mut() {
+            for (n, v) in channel.iter_mut().enumerate() {
+                *v = n as f32;
+            }
+        }
+        let slices = as_slices(&data);
+        let angle = 0.3;
+        let geom = ScanLineGeometry::new(4.0e-3, 0.25e-3, angle);
+        let mut line = [0.0f32; 16];
+        bf.beamform_line(&slices, &geom, &mut line);
+
+        for (i, &got) in line.iter().enumerate() {
+            let r = geom.range_at(i);
+            let mut want = 0.0;
+            for e in 0..N_ELEM {
+                let x = (e as f32 - (N_ELEM as f32 - 1.0) * 0.5) * PITCH;
+                let dx = r * math::scalar::sin(angle) - x;
+                let dz = r * cos(angle);
+                want += (r + math::scalar::sqrt(dx * dx + dz * dz)) / C * FS;
+            }
+            want /= N_ELEM as f32;
+            assert!((got - want).abs() < 1e-3, "depth {i}: {got} vs {want}");
+            // A line and a single focal point must stay the same computation.
+            assert_eq!(got, bf.delay_and_sum(&slices, r, angle), "depth {i}");
+        }
     }
 
     #[test]
