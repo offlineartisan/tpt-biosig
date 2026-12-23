@@ -384,6 +384,39 @@ mod tests {
     }
 
     #[test]
+    fn steered_line_samples_each_channel_at_its_delay() {
+        // On ramp channels `data[n] = n`, linear interpolation returns the
+        // sample index itself, so the output is the mean focus delay.
+        let bf = Beamformer::<N_ELEM>::new(config(Apodization::Rectangular));
+        let mut data = [[0.0f32; N_RF]; N_ELEM];
+        for channel in data.iter_mut() {
+            for (n, v) in channel.iter_mut().enumerate() {
+                *v = n as f32;
+            }
+        }
+        let slices = as_slices(&data);
+        let angle = 0.3;
+        let geom = ScanLineGeometry::new(4.0e-3, 0.25e-3, angle);
+        let mut line = [0.0f32; 16];
+        bf.beamform_line(&slices, &geom, &mut line);
+
+        for (i, &got) in line.iter().enumerate() {
+            let r = geom.range_at(i);
+            let mut want = 0.0;
+            for e in 0..N_ELEM {
+                let x = (e as f32 - (N_ELEM as f32 - 1.0) * 0.5) * PITCH;
+                let dx = r * math::scalar::sin(angle) - x;
+                let dz = r * cos(angle);
+                want += (r + math::scalar::sqrt(dx * dx + dz * dz)) / C * FS;
+            }
+            want /= N_ELEM as f32;
+            assert!((got - want).abs() < 1e-3, "depth {i}: {got} vs {want}");
+            // A line and a single focal point must stay the same computation.
+            assert_eq!(got, bf.delay_and_sum(&slices, r, angle), "depth {i}");
+        }
+    }
+
+    #[test]
     fn das_focuses_point_reflector_at_correct_range() {
         let bf = Beamformer::<N_ELEM>::new(config(Apodization::Hamming));
         let range = 10.0e-3;
